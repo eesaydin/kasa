@@ -1,0 +1,228 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && getUserData().role == "admin";
+    }
+
+    function isCashier() {
+      return isSignedIn() && getUserData().role == "cashier";
+    }
+
+    function isActive() {
+      return isSignedIn() && getUserData().isActive == true;
+    }
+
+    function dailyStatsAllowedKeys() {
+      return [
+        "id",
+        "dayId",
+        "schemaVersion",
+        "generatedAt",
+        "updatedAt",
+        "salesCash",
+        "salesCard",
+        "salesCredit",
+        "salesInternet",
+        "salesTrendyol",
+        "salesGetir",
+        "salesYemeksepeti",
+        "transactionCount",
+        "storeTransactionCount",
+        "onlineTransactionCount",
+        "totalCost",
+        "storeCost",
+        "onlineCost",
+        "totalDiscount",
+        "totalExpenses",
+        "totalOtherIncome",
+        "totalRefunds",
+        "totalRefundCost",
+        "cashRefunds",
+        "customerPaymentCash",
+        "customerPaymentCard",
+        "customerPaymentEft",
+        "supplierPaymentCash",
+        "supplierPaymentEft",
+        "supplierPaymentCheck",
+        "supplierManualDebtPayments"
+      ];
+    }
+
+    function dailyProductStatsAllowedKeys() {
+      return [
+        "id",
+        "dayId",
+        "productId",
+        "productName",
+        "schemaVersion",
+        "generatedAt",
+        "updatedAt",
+        "quantitySold",
+        "totalRevenue",
+        "totalCost",
+        "totalProfit",
+        "totalDiscount"
+      ];
+    }
+
+    function hasOnlyDailyStatsKeys() {
+      return request.resource.data.keys().hasOnly(dailyStatsAllowedKeys());
+    }
+
+    function changesOnlyDailyStatsKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(dailyStatsAllowedKeys());
+    }
+
+    function hasOnlyDailyProductStatsKeys() {
+      return request.resource.data.keys().hasOnly(dailyProductStatsAllowedKeys());
+    }
+
+    function changesOnlyDailyProductStatsKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(dailyProductStatsAllowedKeys());
+    }
+
+    // Users collection - Admin only
+    match /users/{userId} {
+      allow read: if isSignedIn() && isActive();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Products collection
+    match /products/{productId} {
+      allow read: if isSignedIn() && isActive();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Suppliers collection - Admin only
+    match /suppliers/{supplierId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Compact supplier purchasing catalog used by the read-only order assistant.
+    match /supplier_catalogs/{supplierId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Purchases collection - Admin only
+    match /purchases/{purchaseId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Sales collection
+    match /sales/{saleId} {
+      allow read: if isSignedIn() && isActive();
+      allow create: if isSignedIn() && isActive();
+      allow update: if isAdmin(); // Sadece admin iade yapabilir
+      allow delete: if false; // Hiç kimse silemez
+    }
+
+    // Customers collection
+    match /customers/{customerId} {
+      allow read: if isSignedIn() && isActive();
+      allow create, update: if isSignedIn() && isActive();
+      allow delete: if isAdmin();
+    }
+
+    // Customer payments
+    match /customer_payments/{paymentId} {
+      allow read: if isSignedIn() && isActive();
+      allow create: if isSignedIn() && isActive();
+      allow update, delete: if isAdmin();
+    }
+
+    // Customer manual debts
+    match /customer_manual_debts/{debtId} {
+      allow read: if isSignedIn() && isActive();
+      allow create: if isSignedIn() && isActive();
+      allow update, delete: if isAdmin();
+    }
+
+    // Supplier payments - Admin only
+    match /supplier_payments/{paymentId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Manual debt entries - Admin only
+    match /manual_debt_entries/{entryId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Expenses - Admin only
+    match /expenses/{expenseId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Cash sessions
+    match /cash_sessions/{sessionId} {
+      allow read: if isSignedIn() && isActive();
+      allow create: if isSignedIn() && isActive();
+      allow update: if isSignedIn() && isActive() &&
+        (resource.data.openedBy == request.auth.uid || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    // Refunds
+    match /refunds/{refundId} {
+      allow read: if isSignedIn() && isActive();
+      allow create: if isAdmin(); // Sadece admin iade yapabilir
+      allow update, delete: if false;
+    }
+
+    // Aggregated daily reporting stats
+    match /daily_stats/{dayId} {
+      allow read: if isSignedIn() && isActive();
+      allow create: if isSignedIn() && isActive() &&
+        hasOnlyDailyStatsKeys() &&
+        request.resource.data.dayId == dayId;
+      allow update: if isSignedIn() && isActive() &&
+        hasOnlyDailyStatsKeys() &&
+        changesOnlyDailyStatsKeys() &&
+        request.resource.data.dayId == dayId;
+      allow delete: if isAdmin();
+    }
+
+    match /daily_product_stats/{statId} {
+      allow read: if isSignedIn() && isActive();
+      allow create: if isSignedIn() && isActive() &&
+        hasOnlyDailyProductStatsKeys() &&
+        request.resource.data.dayId is string &&
+        request.resource.data.productId is string;
+      allow update: if isSignedIn() && isActive() &&
+        hasOnlyDailyProductStatsKeys() &&
+        changesOnlyDailyProductStatsKeys() &&
+        request.resource.data.dayId is string &&
+        request.resource.data.productId is string;
+      allow delete: if isAdmin();
+    }
+
+    match /stats_meta/{metaId} {
+      allow read: if isSignedIn() && isActive();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Logs - Admin only (read-only for auditing)
+    match /logs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isSignedIn() && isActive(); // Sistem log oluşturabilir
+      allow update, delete: if false; // Loglar değiştirilemez
+    }
+
+    // Bug reports
+    match /bug_reports/{reportId} {
+      allow create: if isSignedIn() && isActive();
+      allow read, update, delete: if isAdmin();
+    }
+  }
+}

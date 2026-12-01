@@ -1,0 +1,3 @@
+# Private back-office application: do not index.
+User-agent: *
+Disallow: /
