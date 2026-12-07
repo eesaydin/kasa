@@ -5,7 +5,7 @@ import { createPortal } from "react-dom"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { useAppHeader } from "@/contexts/app-header-context"
-import { Plus, Pencil, Trash2, Loader2, Package, Scissors, Printer, ArrowUpDown, ArrowUp, ArrowDown, Camera, Search, Settings, X, PackagePlus, Percent, Copy, Check } from "lucide-react"
+import { Plus, Pencil, Trash2, Loader2, Package, Scissors, Printer, ArrowUpDown, ArrowUp, ArrowDown, Camera, Search, Settings, X, PackagePlus, Percent, Copy, Check, Tag } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useProductsContext } from "@/contexts/products-context"
 import { useProductSearchRanking } from "@/contexts/product-search-ranking-context"
@@ -312,6 +312,15 @@ export default function ProductsPage() {
         >
           <Printer className="h-4 w-4 sm:mr-2" />
           <span className="hidden sm:inline">Barkod Yazdır</span>
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() => router.push("/label-print")}
+          size="sm"
+          className="h-8 sm:h-9 px-2 sm:px-3 hidden md:flex"
+        >
+          <Tag className="h-4 w-4 sm:mr-2" />
+          <span className="hidden sm:inline">Etiket Yazdır</span>
         </Button>
       </div>
     ])
