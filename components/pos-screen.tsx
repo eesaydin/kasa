@@ -12,6 +12,7 @@ import { useProductSearchRanking } from "@/contexts/product-search-ranking-conte
 import { createSale, createInternetSale } from "@/hooks/use-sales"
 import { addCustomerPayment } from "@/hooks/use-customers"
 import { useAuth } from "@/contexts/auth-context"
+import { useOnlineOrders } from "@/contexts/online-orders-context"
 import { useToast } from "@/hooks/use-toast"
 import { Product, SaleChannel } from "@/types"
 import { InternetSaleModal } from "@/components/internet-sale-modal"
@@ -81,6 +82,7 @@ export default function POSScreen({ }: POSScreenProps) {
   const { customers, loading: customersLoading } = useCustomersContext()
   const { salesRankByProductId } = useProductSearchRanking()
   const { user } = useAuth()
+  const { modalOpen: onlineOrderModalOpen } = useOnlineOrders()
   const { toast } = useToast()
 
   const { isOnline } = useOnlineStatus()
@@ -230,7 +232,7 @@ export default function POSScreen({ }: POSScreenProps) {
       const timeSinceLastKey = currentTime - lastKeyTime.current
 
       // Modal açıkken barkod dinlemeyi durdur
-      if (showProductSelectionModal || showPaymentModal || showInternetSaleModal || showBarcodeScanner) {
+      if (showProductSelectionModal || showPaymentModal || showInternetSaleModal || showBarcodeScanner || onlineOrderModalOpen) {
         return
       }
 
@@ -331,11 +333,14 @@ export default function POSScreen({ }: POSScreenProps) {
         clearTimeout(barcodeTimeoutRef.current)
       }
     }
-  }, [searchQuery, products, handleBarcodeScanned, addToCart, toast, showProductSelectionModal, showPaymentModal, showInternetSaleModal, showBarcodeScanner, salesRankByProductId])
+  }, [searchQuery, products, handleBarcodeScanned, addToCart, toast, showProductSelectionModal, showPaymentModal, showInternetSaleModal, showBarcodeScanner, onlineOrderModalOpen, salesRankByProductId])
 
   // Keyboard Shortcuts (F1-F4, ESC)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Online sipariş onaylanırken kısayollar arkadaki sepeti etkilemesin
+      if (onlineOrderModalOpen) return
+
       // Don't trigger shortcuts if user is typing in an input (except search input)
       const target = e.target as HTMLElement
       if (
@@ -399,7 +404,7 @@ export default function POSScreen({ }: POSScreenProps) {
 
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [cart, isProcessing, selectedCustomerId, showPaymentModal])
+  }, [onlineOrderModalOpen, cart, isProcessing, selectedCustomerId, showPaymentModal])
 
   const updateQuantity = (productId: string, quantity: number) => {
     if (quantity <= 0) {

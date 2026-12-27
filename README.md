@@ -9,6 +9,7 @@ I built it for a pet shop that tracked everything on paper and in spreadsheets. 
 **Sales**
 - Barcode-driven checkout with cash, card, store credit and split payments
 - Online channel sales (marketplace and delivery apps) with per-channel commission
+- Uber Eats Trendyol Go and Yemeksepeti orders matched by barcode or name, approved from a notification, with cancellations reversed
 - Refunds and partial refunds with automatic stock and balance correction
 - Weighed and split products, e.g. selling loose food from an opened bag
 - Works offline. Sales are queued locally and sync when the connection returns

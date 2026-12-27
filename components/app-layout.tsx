@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { Separator } from "@/components/ui/separator";
+import { MinimizedOrdersButton } from "@/components/online-orders/order-notifications";
+import { OnlineOrdersProvider } from "@/contexts/online-orders-context";
 import { AppHeaderProvider, useAppHeader } from "@/contexts/app-header-context";
 
 interface AppLayoutProps {
@@ -41,11 +43,10 @@ function AppLayoutContent({ children }: AppLayoutProps) {
               {pathname === "/settings" && "Ayarlar"}
             </div>
           </div>
-          {headerButtons.length > 0 && (
-            <div className="flex items-center gap-2">
-              {headerButtons}
-            </div>
-          )}
+          <div className="flex items-center gap-2">
+            <MinimizedOrdersButton />
+            {headerButtons}
+          </div>
         </header>
         <main className="flex-1 overflow-auto">
           {children}
@@ -65,7 +66,9 @@ export function AppLayout({ children }: AppLayoutProps) {
 
   return (
     <AppHeaderProvider>
-      <AppLayoutContent>{children}</AppLayoutContent>
+      <OnlineOrdersProvider>
+        <AppLayoutContent>{children}</AppLayoutContent>
+      </OnlineOrdersProvider>
     </AppHeaderProvider>
   );
 }

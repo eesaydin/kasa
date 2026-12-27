@@ -59,6 +59,8 @@ export interface SaleForRefund {
   discount?: number
   channel?: string
   channelNote?: string
+  onlineOrderNumber?: string
+  commissionRate?: number | null
 }
 
 /**
@@ -91,6 +93,8 @@ export async function getSaleById(saleId: string): Promise<SaleForRefund | null>
       discount: data.discount || 0,
       channel: data.channel || undefined,
       channelNote: data.channelNote || undefined,
+      onlineOrderNumber: data.onlineOrderNumber || undefined,
+      commissionRate: data.commissionRate ?? null,
     }
   } catch (error) {
     console.error("Error fetching sale:", error)

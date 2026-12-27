@@ -63,6 +63,7 @@ export function searchSales(
     query,
     [
       { key: "id", weight: 10, getValue: (sale) => sale.id },
+      { key: "onlineOrderNumber", weight: 10, getValue: (sale) => sale.onlineOrderNumber },
       { key: "customer", weight: 8, getValue: (sale) => sale.customerName },
       { key: "products", weight: 7, getValue: (sale) => sale.items.map((item) => item.productName) },
       { key: "payment", weight: 3, getValue: (sale) => sale.paymentType },

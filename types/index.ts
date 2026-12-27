@@ -171,6 +171,8 @@ export interface Sale {
   userId: string;
   channel?: SaleChannel; // İnternet satışları için (opsiyonel - yoksa "pos")
   channelNote?: string; // "other" seçildiğinde platform adı
+  onlineOrderNumber?: string; // Platformdan otomatik gelen siparişin numarası
+  commissionRate?: number | null; // Otomatik gelen siparişte onaylanan kesinti oranı (0-1)
   discount?: number; // Satışa uygulanan indirim miktarı
   refunded?: boolean; // Satış iade edildi mi?
   refundedItems?: Array<{ productId: string; quantity: number }>;

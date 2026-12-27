@@ -34,6 +34,8 @@ import { useAuth } from "@/contexts/auth-context"
 import { EditSaleModal } from "@/components/edit-sale-modal"
 import { Sale, Product, CustomerPayment, CustomerPaymentMethod, SaleChannel } from "@/types"
 import { formatCurrency } from "@/lib/utils/number-format"
+import { OnlineSaleMark } from "@/components/online-orders/online-sale-mark"
+import { PLATFORMS, type OnlinePlatform } from "@/lib/online-orders/platforms"
 import { getChannelLabel, getCommissionPercentage } from "@/lib/utils/commission"
 import { collection, getDocs, query, where, documentId, orderBy, onSnapshot } from "firebase/firestore"
 import { db } from "@/lib/firebase/config"
@@ -381,7 +383,10 @@ export default function SaleDetailPage() {
         const currentChannel = (sale.channel as SaleChannel) || "pos"
         const label = getChannelLabel(currentChannel, sale.channelNote)
         if (currentChannel !== "pos") {
-            const commission = getCommissionPercentage(currentChannel)
+            // Otomatik gelen siparişte onaylanan gerçek kesinti, diğerlerinde kanalın varsayılan oranı
+            const commission = sale.commissionRate != null && sale.id.startsWith(`${PLATFORMS[currentChannel as OnlinePlatform]?.idPrefix}_`)
+                ? String(Number((sale.commissionRate * 100).toFixed(2))).replace(".", ",")
+                : getCommissionPercentage(currentChannel)
             return `${label} (%${commission})`
         }
         return label
@@ -727,7 +732,11 @@ export default function SaleDetailPage() {
                                             <Globe className="w-4 h-4 text-blue-500" />
                                         )}
                                         <span className="text-[14px] text-zinc-900">{getChannelLabelFormatted()}</span>
+                                        <OnlineSaleMark orderNumber={sale.onlineOrderNumber} />
                                     </div>
+                                    {sale.onlineOrderNumber && (
+                                        <p className="mt-1 text-[12px] text-zinc-500">Sipariş <span className="font-mono">{sale.onlineOrderNumber}</span></p>
+                                    )}
                                 </div>
 
                                 <hr className="border-zinc-200" />

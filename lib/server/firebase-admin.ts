@@ -136,7 +136,7 @@ const verifyFirebaseIdToken = async (token: string) => {
   }
 };
 
-export const requireActiveAdmin = async (authorization: string | null) => {
+export const requireActiveUser = async (authorization: string | null) => {
   const token = getBearerToken(authorization);
   const decodedToken = await verifyFirebaseIdToken(token);
 
@@ -147,13 +147,19 @@ export const requireActiveAdmin = async (authorization: string | null) => {
     throw new AuthError(403, "User is not active");
   }
 
-  if (userData.role !== "admin") {
-    throw new AuthError(403, "Admin role is required");
-  }
-
   return {
     uid: decodedToken.uid,
     email: decodedToken.email || null,
     profile: userData,
   };
+};
+
+export const requireActiveAdmin = async (authorization: string | null) => {
+  const user = await requireActiveUser(authorization);
+
+  if (user.profile.role !== "admin") {
+    throw new AuthError(403, "Admin role is required");
+  }
+
+  return user;
 };

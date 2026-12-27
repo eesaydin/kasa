@@ -14,6 +14,8 @@ import { formatCurrency } from "@/lib/utils/number-format"
 import { Checkbox } from "@/components/ui/checkbox"
 import { useAppHeader } from "@/contexts/app-header-context"
 import { searchSales } from "@/lib/search"
+import { OnlineSaleMark } from "@/components/online-orders/online-sale-mark"
+import { useOnlineOrders } from "@/contexts/online-orders-context"
 
 // Helper function to convert Timestamp to Date
 const toDate = (timestamp: any): Date => {
@@ -38,6 +40,7 @@ export default function SalesListPage() {
   const { user, loading: authLoading } = useAuth()
   const router = useRouter()
   const { setHeaderButtons } = useAppHeader()
+  const { salesRevision } = useOnlineOrders()
 
   // Date range for filtering sales
   const startDateObj = useMemo(() => startDate ? new Date(startDate) : undefined, [startDate])
@@ -59,7 +62,7 @@ export default function SalesListPage() {
       endDate: endDateObj,
       channel: selectedChannel
     })
-  }, [refresh, startDateObj, endDateObj, selectedChannel])
+  }, [refresh, startDateObj, endDateObj, selectedChannel, salesRevision])
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -420,13 +423,17 @@ export default function SalesListPage() {
                             <span className="text-[14px] font-semibold text-zinc-900 tabular-nums">
                               {formatCurrency(s.totalAmount)}
                             </span>
+                            <OnlineSaleMark orderNumber={s.onlineOrderNumber} className="sm:hidden" />
                             <span className="text-[12px] text-zinc-400 font-medium hidden sm:inline">
                               {s.items.length === 1 ? "1 ürün" : `${s.items.length} ürün`}
                             </span>
                           </div>
                         </td>
                         <td className="px-4 py-3.5 hidden sm:table-cell">
-                          {getChannelBadge(s)}
+                          <div className="flex items-center gap-1.5">
+                            {getChannelBadge(s)}
+                            <OnlineSaleMark orderNumber={s.onlineOrderNumber} />
+                          </div>
                         </td>
                         <td className="px-4 py-3.5">
                           <div className="flex flex-col">
