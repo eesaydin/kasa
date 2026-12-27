@@ -23,6 +23,8 @@ import {
 
 export const ONLINE_ORDERS = "online_orders"
 export const PRODUCT_LINKS = "online_product_links"
+/** Ürünlerin platformlardaki ilanlarına elle yapılan eşleştirme */
+export const LISTING_LINKS = "online_listing_links"
 const DAY_MS = 86_400_000
 const SYNC_INTERVAL_MS = 45_000
 const LEASE_MS = 90_000
@@ -91,25 +93,32 @@ function stockUpdate(currentStock: number, soldDelta: number, transactions: numb
 
 export const isActive = (data: any) => !!data && data.isDeleted !== true && data.isArchived !== true
 
-/** Barkodun panelde yazılmış olabileceği biçimler: platformlar başına sıfır ekleyebiliyor. */
-function barcodeForms(line: OnlineOrderLine): string[] {
-  const forms = [line.barcode, ...(line.otherBarcodes ?? [])].flatMap((barcode) => {
+/** Barkodun yazılmış olabileceği biçimler: platformlar başına sıfır ekleyebiliyor. */
+export function barcodeForms(barcodes: string[]): string[] {
+  const forms = barcodes.flatMap((barcode) => {
     if (!/^\d{8,}$/.test(barcode)) return [barcode]
     const digits = barcode.replace(/^0+/, "")
     return [barcode, digits, digits.padStart(13, "0")]
   })
-  // Firestore "in" sorgusu en fazla 30 değer alır.
-  return Array.from(new Set(forms)).slice(0, 30)
+  return Array.from(new Set(forms))
 }
 
-/** Her satırı kayıtlı eşleşmeyle, yoksa barkodla bulur. Birden fazla ürün çıkarsa seçim kullanıcıya kalır. */
+/** Her satırı kayıtlı eşleşmeyle, yoksa elle eşleştirilen ilanla, o da yoksa barkodla bulur. Birden fazla ürün çıkarsa seçim kullanıcıya kalır. */
 async function matchLine(tx: Transaction, db: Firestore, platform: OnlinePlatform, line: OnlineOrderLine): Promise<LineMatch | null> {
   const link = (await tx.get(linkRef(db, platform, line.barcode))).data() as ProductLink | undefined
   if (link) {
     const product = (await tx.get(db.collection("products").doc(link.productId))).data()
     if (isActive(product)) return { productId: link.productId, quantity: resolveQuantity(line, product!, link) }
   }
-  const found = (await tx.get(db.collection("products").where("barcode", "in", barcodeForms(line)))).docs.filter((doc) => isActive(doc.data()))
+  // Firestore bu sorgularda en fazla 30 değer alır.
+  const barcodes = barcodeForms([line.barcode, ...(line.otherBarcodes ?? [])]).slice(0, 30)
+  const listed = (await tx.get(db.collection(LISTING_LINKS).where("codes", "array-contains-any", barcodes))).docs
+    .map((doc) => doc.data()).filter((data) => data.platform === platform)
+  if (listed.length === 1) {
+    const product = (await tx.get(db.collection("products").doc(listed[0].productId))).data()
+    if (isActive(product)) return { productId: listed[0].productId, quantity: resolveQuantity(line, product!) }
+  }
+  const found = (await tx.get(db.collection("products").where("barcode", "in", barcodes))).docs.filter((doc) => isActive(doc.data()))
   return found.length === 1 ? { productId: found[0].id, quantity: resolveQuantity(line, found[0].data()) } : null
 }
 

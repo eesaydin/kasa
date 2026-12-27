@@ -21,6 +21,7 @@ import {
   exportReorderPdf,
   type ReorderExportRow,
 } from "@/lib/reorder/export";
+import { ProductPreview } from "@/components/image-preview";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -229,27 +230,29 @@ export default function SupplierOrderAssistantPage() {
                           />
                         </td>
                         <td className="px-2 py-3 align-top">
-                          <div className="flex min-w-0 gap-3">
-                            {product?.imageUrl ? (
-                              <img src={product.imageUrl} alt="" className="h-10 w-10 shrink-0 rounded-lg border border-zinc-200 object-cover" referrerPolicy="no-referrer" />
-                            ) : (
-                              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-100">
-                                <Package className="h-4 w-4 text-zinc-400" />
-                              </div>
-                            )}
-                            <div className="min-w-0">
-                              <Link href={`/products/${item.productId}`} className="block truncate text-[14px] font-medium text-zinc-900 hover:underline" title={item.productName}>{item.productName}</Link>
-                              <p className="mt-0.5 truncate text-[11px] text-zinc-500" title={detail}>{detail}</p>
-                              <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                                <Badge variant="outline" className={confidenceClasses[item.confidence]}>{confidenceLabels[item.confidence]} güven</Badge>
-                                <span className="text-[11px] text-zinc-500">{item.reasons.filter((reason) => reason !== "Düşük güven").join(" · ") || "Hedef gün açığı"}</span>
-                                {item.isOtherLastSupplier && <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-700">Başka tedarikçi</Badge>}
-                                {item.catalogNeedsRepair && <Badge variant="destructive">Onarım gerekli</Badge>}
-                                {item.isCostStale && <Badge variant="outline" className="text-zinc-500">Eski maliyet</Badge>}
-                                {item.lastUnitCost <= 0 && <Badge variant="destructive">Maliyet yok</Badge>}
+                          <ProductPreview product={product}>
+                            <div className="flex min-w-0 gap-3">
+                              {product?.imageUrl ? (
+                                <img src={product.imageUrl} alt="" className="h-10 w-10 shrink-0 rounded-lg border border-zinc-200 object-cover" referrerPolicy="no-referrer" />
+                              ) : (
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-100">
+                                  <Package className="h-4 w-4 text-zinc-400" />
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <Link href={`/products/${item.productId}`} className="block truncate text-[14px] font-medium text-zinc-900 hover:underline" title={item.productName}>{item.productName}</Link>
+                                <p className="mt-0.5 truncate text-[11px] text-zinc-500" title={detail}>{detail}</p>
+                                <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                                  <Badge variant="outline" className={confidenceClasses[item.confidence]}>{confidenceLabels[item.confidence]} güven</Badge>
+                                  <span className="text-[11px] text-zinc-500">{item.reasons.filter((reason) => reason !== "Düşük güven").join(" · ") || "Hedef gün açığı"}</span>
+                                  {item.isOtherLastSupplier && <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-700">Başka tedarikçi</Badge>}
+                                  {item.catalogNeedsRepair && <Badge variant="destructive">Onarım gerekli</Badge>}
+                                  {item.isCostStale && <Badge variant="outline" className="text-zinc-500">Eski maliyet</Badge>}
+                                  {item.lastUnitCost <= 0 && <Badge variant="destructive">Maliyet yok</Badge>}
+                                </div>
                               </div>
                             </div>
-                          </div>
+                          </ProductPreview>
                         </td>
                         <td className="px-3 py-3 text-right align-top">
                           <p className={`text-[14px] font-medium tabular-nums ${item.isOutOfStock ? "text-red-600" : "text-zinc-900"}`}>{formatNumber(item.currentStock)} <span className="text-[11px] font-normal text-zinc-500">{item.unit}</span></p>

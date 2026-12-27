@@ -42,6 +42,7 @@ function AppLayoutContent({ children }: AppLayoutProps) {
               {pathname === "/expenses" && "Gider Yönetimi"}
               {pathname === "/logs" && "Log Kayıtları"}
               {pathname === "/settings" && "Ayarlar"}
+              {pathname === "/settings/online-listings" && "Online Satış Kontrolü"}
             </div>
           </div>
           <div className="flex items-center gap-2">

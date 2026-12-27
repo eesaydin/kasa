@@ -2,6 +2,7 @@
 
 import { useDeferredValue, useMemo, useState } from "react"
 import { ArrowRight, Package, Search, X } from "lucide-react"
+import { ProductPreview } from "@/components/image-preview"
 import { ProductImage } from "@/components/product-image"
 import type { OnlineOrderLine } from "@/lib/online-orders/core"
 import type { ProductSuggestion } from "@/lib/search/suggest"
@@ -78,22 +79,23 @@ function ProductPicker({ line, suggest, onSelect }: { line: OnlineOrderLine; sug
             const { product } = suggestion
             const label = matchLabel(suggestion)
             return (
-              <button
-                key={product.id}
-                type="button"
-                onClick={() => onSelect(product)}
-                className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-zinc-50 focus-visible:bg-blue-50/60 focus-visible:outline-none"
-              >
-                <Thumbnail product={product} />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-medium leading-snug text-zinc-900">{product.name}</span>
-                  <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-zinc-500">
-                    {!query && <span className={`rounded-full border px-2 py-px text-[11px] font-medium ${label.className}`}>{label.text}</span>}
-                    <span className={product.stock <= 0 ? "text-red-600" : ""}>{stockText(product)}</span>
+              <ProductPreview key={product.id} product={product}>
+                <button
+                  type="button"
+                  onClick={() => onSelect(product)}
+                  className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-zinc-50 focus-visible:bg-blue-50/60 focus-visible:outline-none"
+                >
+                  <Thumbnail product={product} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[13px] font-medium leading-snug text-zinc-900">{product.name}</span>
+                    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-zinc-500">
+                      {!query && <span className={`rounded-full border px-2 py-px text-[11px] font-medium ${label.className}`}>{label.text}</span>}
+                      <span className={product.stock <= 0 ? "text-red-600" : ""}>{stockText(product)}</span>
+                    </span>
                   </span>
-                </span>
-                <span className="flex-shrink-0 text-[13px] font-medium tabular-nums text-zinc-700">{formatCurrency(product.salePrice)}</span>
-              </button>
+                  <span className="flex-shrink-0 text-[13px] font-medium tabular-nums text-zinc-700">{formatCurrency(product.salePrice)}</span>
+                </button>
+              </ProductPreview>
             )
           })}
         </div>
@@ -158,17 +160,19 @@ export function OrderLine({
           <div className={`rounded-xl border bg-zinc-50/60 p-3 ${stockShort ? "border-red-200" : "border-zinc-200"}`}>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <ArrowRight className="hidden h-3.5 w-3.5 flex-shrink-0 text-zinc-400 sm:block" />
-              <div className="flex min-w-0 flex-1 basis-[200px] items-center gap-3">
-                <Thumbnail product={product} />
-                <div className="min-w-0">
-                  <p className="text-[13px] font-medium leading-snug text-zinc-900">{product.name}</p>
-                  <p className="mt-0.5 text-[12px] text-zinc-500">
-                    {stockText(product)}
-                    {" · "}
-                    <button type="button" onClick={() => setChanging(true)} className="font-medium text-blue-600 hover:text-blue-700">Değiştir</button>
-                  </p>
+              <ProductPreview product={product}>
+                <div className="flex min-w-0 flex-1 basis-[200px] items-center gap-3">
+                  <Thumbnail product={product} />
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-medium leading-snug text-zinc-900">{product.name}</p>
+                    <p className="mt-0.5 text-[12px] text-zinc-500">
+                      {stockText(product)}
+                      {" · "}
+                      <button type="button" onClick={() => setChanging(true)} className="font-medium text-blue-600 hover:text-blue-700">Değiştir</button>
+                    </p>
+                  </div>
                 </div>
-              </div>
+              </ProductPreview>
               <label className="flex items-center gap-2 text-[12px] text-zinc-500">
                 Düşülecek
                 <span className="relative">

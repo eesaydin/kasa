@@ -51,6 +51,7 @@ import { doc, updateDoc, increment, addDoc, collection, serverTimestamp } from "
 import { db } from "@/lib/firebase/config"
 import { EditCostModal } from "@/components/edit-cost-modal"
 import { EditPriceModal } from "@/components/edit-price-modal"
+import { ProductPreview } from "@/components/image-preview"
 import { ProductImage } from "@/components/product-image"
 import { useProductActions } from "@/hooks/use-products"
 import { logProductUpdate } from "@/lib/firebase/logs"
@@ -446,18 +447,20 @@ export default function ProductDetailPage() {
 
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5 mb-8">
           <div className="flex items-start gap-4 min-w-0">
-            <div className="w-16 h-16 sm:w-20 sm:h-20 flex-shrink-0">
-              <ProductImage
-                product={product}
-                className="h-full w-full rounded-xl border border-zinc-200 bg-white shadow-sm"
-                overlaySize="sm"
-                fallback={
-                  <div className="flex h-full w-full items-center justify-center bg-zinc-50">
-                    <Package className="w-7 h-7 text-zinc-300" />
-                  </div>
-                }
-              />
-            </div>
+            <ProductPreview product={product}>
+              <div className="w-16 h-16 sm:w-20 sm:h-20 flex-shrink-0">
+                <ProductImage
+                  product={product}
+                  className="h-full w-full rounded-xl border border-zinc-200 bg-white shadow-sm"
+                  overlaySize="sm"
+                  fallback={
+                    <div className="flex h-full w-full items-center justify-center bg-zinc-50">
+                      <Package className="w-7 h-7 text-zinc-300" />
+                    </div>
+                  }
+                />
+              </div>
+            </ProductPreview>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-[28px] sm:text-[32px] font-semibold text-zinc-900 tracking-tight leading-tight break-words">

@@ -13,6 +13,7 @@ function needsProductsProvider(pathname: string) {
     pathname === "/stock" ||
     pathname === "/barcode-print" ||
     pathname === "/reports" ||
+    pathname === "/settings/online-listings" ||
     pathname.startsWith("/products") ||
     pathname.startsWith("/suppliers/") ||
     pathname.startsWith("/refund/") ||

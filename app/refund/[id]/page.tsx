@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from "react"
 import { useRouter, useParams } from "next/navigation"
 import { format } from "date-fns"
 import { tr } from "date-fns/locale"
+import { ProductPreview } from "@/components/image-preview"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -71,7 +72,7 @@ export default function SaleDetailPage() {
     const [selectedItems, setSelectedItems] = useState<Set<number>>(new Set())
     const [reason, setReason] = useState("")
     const [showEditModal, setShowEditModal] = useState(false)
-    const [productImages, setProductImages] = useState<Record<string, string | null>>({})
+    const [saleProducts, setSaleProducts] = useState<Record<string, Product>>({})
     const [copiedId, setCopiedId] = useState(false)
 
     // Payment tracking state
@@ -110,17 +111,17 @@ export default function SaleDetailPage() {
 
     useEffect(() => {
         if (!sale || !sale.items || sale.items.length === 0) {
-            setProductImages({})
+            setSaleProducts({})
             return
         }
-        const fetchProductImages = async () => {
+        const fetchSaleProducts = async () => {
             try {
                 const productIds = sale.items.map(item => item.productId)
                 const chunks: string[][] = []
                 for (let i = 0; i < productIds.length; i += 10) {
                     chunks.push(productIds.slice(i, i + 10))
                 }
-                const allProducts: Record<string, string | null> = {}
+                const allProducts: Record<string, Product> = {}
                 for (const chunk of chunks) {
                     const productsQuery = query(
                         collection(db, "products"),
@@ -128,16 +129,15 @@ export default function SaleDetailPage() {
                     )
                     const snapshot = await getDocs(productsQuery)
                     snapshot.forEach(doc => {
-                        const data = doc.data() as Product
-                        allProducts[doc.id] = data.imageUrl || null
+                        allProducts[doc.id] = { ...(doc.data() as Product), id: doc.id }
                     })
                 }
-                setProductImages(allProducts)
+                setSaleProducts(allProducts)
             } catch (error) {
                 console.error("Error fetching product images:", error)
             }
         }
-        fetchProductImages()
+        fetchSaleProducts()
     }, [sale])
 
     // Fetch payments linked to this sale
@@ -573,26 +573,30 @@ export default function SaleDetailPage() {
                                                         className="rounded"
                                                     />
                                                 )}
-                                                <div className="w-10 h-10 rounded-lg overflow-hidden bg-zinc-100 border border-zinc-200 flex-shrink-0">
-                                                    {productImages[item.productId] ? (
-                                                        <img
-                                                            src={productImages[item.productId]!}
-                                                            alt={item.productName}
-                                                            className="w-full h-full object-cover"
-                                                            referrerPolicy="no-referrer"
-                                                        />
-                                                    ) : (
-                                                        <div className="w-full h-full flex items-center justify-center">
-                                                            <Package className="w-4 h-4 text-zinc-300" />
+                                                <ProductPreview product={saleProducts[item.productId]}>
+                                                    <div className="flex min-w-0 flex-1 items-center gap-4">
+                                                        <div className="w-10 h-10 rounded-lg overflow-hidden bg-zinc-100 border border-zinc-200 flex-shrink-0">
+                                                            {saleProducts[item.productId]?.imageUrl ? (
+                                                                <img
+                                                                    src={saleProducts[item.productId].imageUrl!}
+                                                                    alt={item.productName}
+                                                                    className="w-full h-full object-cover"
+                                                                    referrerPolicy="no-referrer"
+                                                                />
+                                                            ) : (
+                                                                <div className="w-full h-full flex items-center justify-center">
+                                                                    <Package className="w-4 h-4 text-zinc-300" />
+                                                                </div>
+                                                            )}
                                                         </div>
-                                                    )}
-                                                </div>
-                                                <div className="flex-1 min-w-0">
-                                                    <p className="text-[14px] font-medium text-zinc-900 truncate">{item.productName}</p>
-                                                    <p className="text-[12px] text-zinc-500 mt-0.5">
-                                                        {item.quantity} adet × {formatCurrency(item.unitPrice)}
-                                                    </p>
-                                                </div>
+                                                        <div className="flex-1 min-w-0">
+                                                            <p className="text-[14px] font-medium text-zinc-900 truncate">{item.productName}</p>
+                                                            <p className="text-[12px] text-zinc-500 mt-0.5">
+                                                                {item.quantity} adet × {formatCurrency(item.unitPrice)}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                </ProductPreview>
                                                 <span className="text-[14px] font-semibold text-zinc-900 tabular-nums flex-shrink-0">
                                                     {formatCurrency(item.subtotal)}
                                                 </span>

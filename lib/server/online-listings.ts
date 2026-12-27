@@ -1,21 +1,20 @@
 import { FieldValue, type Firestore } from "firebase-admin/firestore"
-import type {
-  Listing, ListingCandidate, ListingChange, ListingChangeResult, ListingState,
+import {
+  stateOfListings,
+  type Catalog, type CatalogListing, type Listing, type ListingChange, type ListingChangeResult, type ListingLinks,
+  type ListingState, type ManualLink,
 } from "../online-listings/core.ts"
+import { codeKey, codesOf, matchListings, relink } from "../online-listings/matching.ts"
 import type { OnlinePlatform } from "../online-orders/platforms.ts"
-import { createProductSuggester } from "../search/suggest.ts"
-import { OrderActionError, PRODUCT_LINKS, idOf, isActive } from "./online-orders.ts"
+import { LISTING_LINKS, OrderActionError, PRODUCT_LINKS, barcodeForms, idOf, isActive } from "./online-orders.ts"
 import { PlatformApiError } from "./platform-api-error.ts"
 
-export const LISTING_LINKS = "online_listing_links"
 export const LISTING_CHANGES = "online_listing_changes"
 
 const CACHE_MS = 15_000
 /** Yemeksepeti değişikliğin uygulanmasının 15 dakikayı bulabileceğini söylüyor. */
 const SETTLE_MS = 20 * 60_000
 const VERIFY_ATTEMPTS = 3
-const TOP_COUNT = 3
-const SEARCH_LIMIT = 30
 
 export interface SetOnSaleResult {
   error: string | null
@@ -30,24 +29,10 @@ export interface ListingClient {
   setOnSale(listings: Listing[], onSale: boolean): Promise<Map<string, SetOnSaleResult>>
 }
 
-/** Kullanıcının elle yaptığı eşleştirme. keys boşsa ürün o platformda satılmıyor. */
-interface ListingLink {
-  productId: string
-  platform: OnlinePlatform
-  keys: string[]
-}
-
 type ProductInfo = { id: string; name: string; barcode: string }
 
 const messageOf = (error: unknown) =>
   error instanceof PlatformApiError || error instanceof OrderActionError ? error.message : "Platforma ulaşılamadı."
-
-/** Aynı ürünün barkodu platformlarda başına sıfır eklenmiş olabiliyor. */
-const codeKey = (value: string) => {
-  const code = value.trim()
-  return /^\d{8,}$/.test(code) ? code.replace(/^0+/, "") : code
-}
-const codesOf = (listing: Listing) => Array.from(new Set([...listing.barcodes, listing.key].filter(Boolean)))
 
 export class OnlineListings {
   private cache: { at: number; listings: Promise<Listing[]> } | null = null
@@ -91,78 +76,85 @@ export class OnlineListings {
     })
   }
 
-  /**
-   * Her ürünün ilanlarını bulur; sırasıyla elle eşleştirme, sipariş onayında yapılan eşleştirme, aynı barkod.
-   * undefined: eşleşme yok, null: bu platformda satılmıyor.
-   */
-  private async match(products: ProductInfo[], listings: Listing[]): Promise<Map<string, Listing[] | null | undefined>> {
-    const byKey = new Map(listings.map((listing) => [listing.key, listing]))
-    const byCode = new Map<string, Listing[]>()
-    listings.forEach((listing) => codesOf(listing).forEach((code) => {
-      const key = codeKey(code)
-      if (!byCode.get(key)?.includes(listing)) byCode.set(key, [...(byCode.get(key) ?? []), listing])
-    }))
+  private toManualLink = (data: any): ManualLink => ({ productId: data.productId, keys: data.keys ?? [], excluded: data.excluded ?? null })
+
+  /** Verilen ürünleri (ve seçilen ilanları) ilgilendiren bağlar; bütün kayıtları okumamak için tek tek aranır. */
+  private async linksFor(products: ProductInfo[], listings: Listing[], chosen: string[] = []): Promise<ListingLinks> {
     const orderLinks = this.db.collection(PRODUCT_LINKS)
     const prefix = idOf(this.platform, "")
+    const own = (await Promise.all(products.map((product) => this.linkRef(product.id).get()))).flatMap((doc) => (doc.exists ? [this.toManualLink(doc.data())] : []))
 
-    const entries = await Promise.all(products.map(async (product) => {
-      const link = (await this.linkRef(product.id).get()).data() as ListingLink | undefined
-      if (link && link.keys.length === 0) return [product.id, null] as const
-      const linked = link?.keys.flatMap((key) => byKey.get(key) ?? []) ?? []
-      if (linked.length > 0) return [product.id, linked] as const
+    const keys = new Set([...chosen, ...own.flatMap((link) => link.keys)])
+    const barcodes = new Set(products.map((product) => product.barcode).filter(Boolean).map(codeKey))
+    const relevant = listings.filter((listing) => keys.has(listing.key) || codesOf(listing).some((code) => barcodes.has(code)))
 
-      const fromOrders = (await orderLinks.where("productId", "==", product.id).get()).docs
-        .filter((doc) => doc.id.startsWith(prefix))
-        .flatMap((doc) => byCode.get(codeKey(decodeURIComponent(doc.id.slice(prefix.length)))) ?? [])
-      const sameBarcode: Listing[] = []
-      for (const listing of product.barcode ? byCode.get(codeKey(product.barcode)) ?? [] : []) {
-        // Kullanıcı bu ilanı sipariş onayında başka bir ürüne bağladıysa barkoda güvenilmez.
-        const owners = await Promise.all(codesOf(listing).map((code) => orderLinks.doc(idOf(this.platform, encodeURIComponent(code))).get()))
-        if (!owners.some((doc) => doc.exists && doc.data()!.productId !== product.id)) sameBarcode.push(listing)
-      }
-      const found = Array.from(new Set([...fromOrders, ...sameBarcode]))
-      return [product.id, found.length > 0 ? found : undefined] as const
-    }))
-    return new Map(entries)
+    const [ordersByProduct, ordersByCode, linksByKey] = await Promise.all([
+      Promise.all(products.map((product) => orderLinks.where("productId", "==", product.id).get())),
+      Promise.all(barcodeForms(relevant.flatMap((listing) => [...listing.barcodes, listing.key])).map((code) =>
+        orderLinks.doc(idOf(this.platform, encodeURIComponent(code))).get())),
+      Promise.all(relevant.map((listing) => this.db.collection(LISTING_LINKS).where("keys", "array-contains", listing.key).get())),
+    ])
+    const orders = new Map([...ordersByProduct.flatMap((result) => result.docs), ...ordersByCode.filter((doc) => doc.exists)]
+      .filter((doc) => doc.id.startsWith(prefix))
+      .map((doc) => [doc.id, { code: decodeURIComponent(doc.id.slice(prefix.length)), productId: doc.data()!.productId as string }]))
+    const manual = new Map(own.map((link) => [link.productId, link]))
+    linksByKey.flatMap((result) => result.docs).filter((doc) => doc.data().platform === this.platform)
+      .forEach((doc) => manual.set(doc.data().productId, this.toManualLink(doc.data())))
+    return { manual: Array.from(manual.values()), orders: Array.from(orders.values()) }
   }
 
-  private async stateOf(listings: Listing[], now = Date.now()): Promise<ListingState> {
-    const states = await Promise.all(listings.map(async (listing) => {
-      const change = (await this.changeRef(listing.key).get()).data()
+  /** İlanlara, gönderilmiş ama platformda henüz görünmeyen değişiklikleri ekler. */
+  private async describe(listings: Listing[], now = Date.now()): Promise<CatalogListing[]> {
+    const recent = (await this.db.collection(LISTING_CHANGES).where("at", ">", now - SETTLE_MS).get()).docs
+      .map((doc) => doc.data()).filter((change) => change.platform === this.platform)
+    const changes = new Map(recent.map((change) => [change.key as string, change.onSale as boolean]))
+    return listings.map((listing) => {
+      const wanted = changes.get(listing.key)
       // Platform isteği henüz uygulamadıysa eski durumu göstermek "olmadı" sanılmasına yol açar.
-      const pending = !!change && change.onSale !== listing.onSale && now - Number(change.at) < SETTLE_MS
-      return { onSale: pending ? change!.onSale as boolean : listing.onSale, pending, blocker: this.client.openBlocker(listing) }
-    }))
-    const onSale = states.some((state) => state.onSale)
-    return {
-      status: "matched",
-      onSale,
-      titles: listings.map((listing) => listing.title),
-      pending: states.some((state) => state.pending),
-      blocked: !onSale && states.every((state) => state.blocker) ? states[0].blocker : null,
-    }
+      const pending = wanted !== undefined && wanted !== listing.onSale
+      return { ...listing, onSale: pending ? wanted : listing.onSale, pending, blocked: this.client.openBlocker(listing) }
+    })
   }
 
   async status(productIds: string[]): Promise<Record<string, ListingState>> {
     try {
-      const [products, listings] = await Promise.all([this.products(productIds), this.list()])
-      const matches = await this.match(products, listings)
-      return Object.fromEntries(await Promise.all(products.map(async ({ id }): Promise<[string, ListingState]> => {
+      const [products, raw] = await Promise.all([this.products(productIds), this.list()])
+      const [listings, links] = await Promise.all([this.describe(raw), this.linksFor(products, raw)])
+      const matches = matchListings(products, listings, links)
+      return Object.fromEntries(products.map(({ id }): [string, ListingState] => {
         const match = matches.get(id)
         if (match === null) return [id, { status: "notSold" }]
-        return [id, match ? await this.stateOf(match) : { status: "unmatched" }]
-      })))
+        return [id, match ? stateOfListings(match) : { status: "unmatched" }]
+      }))
     } catch (error) {
       console.error(`${this.platform} listings failed:`, error)
       return Object.fromEntries(productIds.map((id) => [id, { status: "error", error: messageOf(error) }]))
     }
   }
 
+  /** Platformdaki bütün ilanlar ve kayıtlı bütün eşleştirmeler */
+  async catalog(): Promise<Catalog> {
+    const prefix = idOf(this.platform, "")
+    const [listings, manual, orders] = await Promise.all([
+      this.list().then((raw) => this.describe(raw)),
+      this.db.collection(LISTING_LINKS).where("platform", "==", this.platform).get(),
+      this.db.collection(PRODUCT_LINKS).get(),
+    ])
+    return {
+      listings,
+      links: {
+        manual: manual.docs.map((doc) => this.toManualLink(doc.data())),
+        orders: orders.docs.filter((doc) => doc.id.startsWith(prefix))
+          .map((doc) => ({ code: decodeURIComponent(doc.id.slice(prefix.length)), productId: doc.data().productId })),
+      },
+    }
+  }
+
   async change(changes: ListingChange[], userId: string): Promise<ListingChangeResult[]> {
-    const results: ListingChangeResult[] = []
+    const results: Array<Omit<ListingChangeResult, "state">> = []
     try {
       const [products, listings] = await Promise.all([this.products(changes.map((change) => change.productId)), this.list(true)])
-      const matches = await this.match(products, listings)
+      const matches = matchListings(products, listings, await this.linksFor(products, listings))
 
       for (const onSale of [false, true]) {
         const group = changes.filter((change) => change.onSale === onSale)
@@ -193,7 +185,6 @@ export class OnlineListings {
           const outcomes = usable.map((listing) => outcome.get(listing.key))
           results.push({
             ...change,
-            pending: outcomes.some((result) => result?.pending),
             error: match.length === 0
               ? "Önce ürünü eşleştirin"
               : usable.length === 0
@@ -204,9 +195,10 @@ export class OnlineListings {
       }
     } catch (error) {
       console.error(`${this.platform} listing change failed:`, error)
-      return changes.map((change) => ({ ...change, pending: false, error: messageOf(error) }))
+      results.splice(0, results.length, ...changes.map((change) => ({ ...change, error: messageOf(error) })))
     }
-    return results
+    const states = await this.status(changes.map((change) => change.productId))
+    return results.map((result) => ({ ...result, state: states[result.productId] ?? { status: "error", error: "Ürün bulunamadı" } }))
   }
 
   /** Kabul edilen istek platformda görünene kadar kısa süre bakılır; görünmezse "bekliyor" kalır. */
@@ -223,35 +215,28 @@ export class OnlineListings {
     }
   }
 
-  /** Eşleştirme için en benzer ilanlar; query verilirse arama sonucu */
-  async candidates(productId: string, query: string): Promise<{ candidates: ListingCandidate[] }> {
+  /** keys boş: ürün bu platformda satılmıyor, null: elle eşleştirmeyi kaldır */
+  async link(productId: string, keys: string[] | null, userId: string, rejected: string[] = []): Promise<ListingState> {
     const [[product], listings] = await Promise.all([this.products([productId]), this.list()])
     if (!product) throw new OrderActionError("Ürün bulunamadı")
+    const byKey = new Map(listings.map((listing) => [listing.key, listing]))
+    if (keys?.some((key) => !byKey.has(key))) throw new OrderActionError("Seçilen ürün platformda bulunamadı")
 
-    const suggest = createProductSuggester(listings.map((listing) => ({
-      id: listing.key, name: listing.title, barcode: listing.barcodes[0] ?? listing.key, listing,
-    })))
-    const found = query ? suggest(query).slice(0, SEARCH_LIMIT) : suggest(product.name, product.barcode).slice(0, TOP_COUNT)
-    return {
-      candidates: found.map(({ product: { listing } }) => ({
-        key: listing.key, title: listing.title, price: listing.price, imageUrl: listing.imageUrl, onSale: listing.onSale,
-      })),
-    }
-  }
-
-  /** key null: ürün bu platformda satılmıyor, undefined: elle eşleştirmeyi kaldır */
-  async link(productId: string, key: string | null | undefined, userId: string): Promise<ListingState> {
-    const [product] = await this.products([productId])
-    if (!product) throw new OrderActionError("Ürün bulunamadı")
-    if (key === undefined) {
-      await this.linkRef(productId).delete()
-    } else {
-      if (key !== null && !(await this.list()).some((listing) => listing.key === key)) {
-        throw new OrderActionError("Seçilen ürün platformda bulunamadı")
-      }
-      const link: ListingLink = { productId, platform: this.platform, keys: key === null ? [] : [key] }
-      await this.linkRef(productId).set({ ...link, userId, updatedAt: FieldValue.serverTimestamp() })
-    }
+    const links = await this.linksFor([product], listings, keys ?? [])
+    const next = relink(product, keys, listings, links, rejected)
+    const batch = this.db.batch()
+    next.manual.filter((link) => !links.manual.includes(link)).forEach((link) => batch.set(this.linkRef(link.productId), {
+      ...link,
+      platform: this.platform,
+      // Sipariş geldiğinde ürün bu barkodlardan bulunur.
+      codes: Array.from(new Set(link.keys.flatMap((key) => (byKey.has(key) ? codesOf(byKey.get(key)!) : [key])))),
+      userId,
+      updatedAt: FieldValue.serverTimestamp(),
+    }))
+    links.manual.filter(({ productId: id }) => !next.manual.some((link) => link.productId === id)).forEach((link) => batch.delete(this.linkRef(link.productId)))
+    links.orders.filter((order) => !next.orders.includes(order)).forEach(({ code }) =>
+      batch.delete(this.db.collection(PRODUCT_LINKS).doc(idOf(this.platform, encodeURIComponent(code)))))
+    await batch.commit()
     return (await this.status([productId]))[productId]
   }
 }

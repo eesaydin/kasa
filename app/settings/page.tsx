@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useAuth } from "@/contexts/auth-context";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Lock, Shield, AlertCircle, CheckCircle2, Star, ChevronUp, ChevronDown, RotateCcw, X, Plus, Clock } from "lucide-react";
+import { Loader2, Lock, Shield, AlertCircle, CheckCircle2, Star, ChevronUp, ChevronDown, RotateCcw, X, Plus, Clock, Store, ChevronRight } from "lucide-react";
 import { checkPinStrength } from "@/lib/pin-utils";
 import { DEFAULT_QUICK_ACCESS_ORDER } from "@/components/app-sidebar";
 
@@ -180,6 +181,23 @@ export default function SettingsPage() {
             </div>
           </div>
         </Card>
+
+        {userProfile?.role === "admin" && (
+          <Link href="/settings/online-listings" className="block">
+            <Card className="p-6 transition-colors hover:bg-muted/40">
+              <div className="flex items-center gap-3">
+                <Store className="w-6 h-6 flex-shrink-0 text-primary" />
+                <div className="flex-1">
+                  <h3 className="text-xl font-semibold mb-1">Online Satış Kontrolü</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Stoğu ile online satışı uyuşmayan ürünleri görün, eşleşmeyenleri eşleştirin.
+                  </p>
+                </div>
+                <ChevronRight className="w-5 h-5 flex-shrink-0 text-muted-foreground" />
+              </div>
+            </Card>
+          </Link>
+        )}
 
         {/* Quick Access Order Settings */}
         <QuickAccessOrderCard

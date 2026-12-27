@@ -97,6 +97,11 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Ürünler sayfada zaten yüklüyse onları kullanır, değilse yükler. */
+export function EnsureProducts({ children }: { children: React.ReactNode }) {
+  return useContext(ProductsContext) ? <>{children}</> : <ProductsProvider>{children}</ProductsProvider>;
+}
+
 /**
  * Hook to consume products from global context
  * This replaces direct calls to useProducts() hook

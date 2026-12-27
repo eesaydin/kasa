@@ -14,7 +14,7 @@ export interface ProductSuggestion<T> {
   matchKind: "barcode" | "name"
 }
 
-interface ParsedName {
+export interface ParsedName {
   words: string[]
   /** Ortak birime çevrilmiş ölçüler: "1,5 kg" ve "1500 gr" aynı değere gelir */
   sizes: string[]
@@ -31,7 +31,7 @@ const MIN_SCORE = 0.12
 const SIZE_CONFLICT_FACTOR = 0.8
 const SIZE_MATCH_BONUS = 0.08
 
-function parseName(value: string): ParsedName {
+export function parseName(value: string): ParsedName {
   const sizes: string[] = []
   const rest = value.replace(SIZE_PATTERN, (_, amount: string, unit: string) => {
     const [base, factor] = UNIT_FACTORS[unit.toLowerCase()]
@@ -79,6 +79,21 @@ export function createProductSuggester<T extends SuggestableProduct>(products: T
   // Az üründe geçen kelime (marka, çeşit) "kedi", "mama" gibi yaygın kelimelerden daha belirleyicidir.
   const weight = (word: string) => Math.log(1 + entries.length / (frequency.get(word) || 1)) + 0.2
 
+  // Aynı kelime yüzlerce adda geçtiği için benzerlik her ad için değil, her kelime için bir kez hesaplanır.
+  const similarWords = new Map<string, Map<string, number>>()
+  const similarTo = (word: string) => {
+    let similar = similarWords.get(word)
+    if (!similar) {
+      similar = new Map()
+      for (const candidate of frequency.keys()) {
+        const similarity = wordSimilarity(word, candidate)
+        if (similarity > 0) similar.set(candidate, similarity)
+      }
+      similarWords.set(word, similar)
+    }
+    return similar
+  }
+
   return (name: string, barcode?: string | null): ProductSuggestion<T>[] => {
     const query = parseName(name)
     const queryBarcode = barcodeKey(barcode)
@@ -97,10 +112,11 @@ export function createProductSuggester<T extends SuggestableProduct>(products: T
         let missingInProduct = 0
         const matchedWords = new Set<string>()
         for (const word of query.words) {
+          const similar = similarTo(word)
           let best = 0
           let bestWord = ""
           for (const candidate of entry.words) {
-            const similarity = wordSimilarity(word, candidate)
+            const similarity = similar.get(candidate) ?? 0
             if (similarity > best) {
               best = similarity
               bestWord = candidate

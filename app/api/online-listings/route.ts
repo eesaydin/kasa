@@ -13,6 +13,7 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const MAX_PRODUCTS = 50;
+const MAX_KEYS = 50;
 
 // Aynı sunucuda art arda gelen istekler ürün listesini yeniden indirmesin.
 const services = new Map<OnlinePlatform, OnlineListings>();
@@ -33,6 +34,9 @@ function serviceFor(platform: unknown): OnlineListings | null {
 }
 
 const isId = (value: unknown): value is string => typeof value === "string" && /^[^/]{1,200}$/.test(value);
+
+const isKeyList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.length <= MAX_KEYS && value.every((key) => typeof key === "string" && key.length > 0);
 
 export async function POST(request: NextRequest) {
   try {
@@ -58,13 +62,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ configured: true, results: await service.change(changes, user.uid) });
     }
 
-    if (!isId(body.productId)) return jsonError(400, "Ürün geçersiz");
-    if (body.action === "candidates") {
-      return NextResponse.json({ configured: true, ...(await service.candidates(body.productId, String(body.query || "").trim().slice(0, 200))) });
-    }
+    if (body.action === "catalog") return NextResponse.json({ configured: true, catalog: await service.catalog() });
+
     if (body.action === "link") {
-      if (body.key !== null && body.key !== undefined && typeof body.key !== "string") return jsonError(400, "Eşleştirme geçersiz");
-      return NextResponse.json({ configured: true, state: await service.link(body.productId, body.key, user.uid) });
+      if (!isId(body.productId)) return jsonError(400, "Ürün geçersiz");
+      const rejected: unknown = body.rejected ?? [];
+      if ((body.keys !== null && !isKeyList(body.keys)) || !isKeyList(rejected)) return jsonError(400, "Eşleştirme geçersiz");
+      const keys: string[] | null = body.keys && Array.from(new Set<string>(body.keys));
+      return NextResponse.json({ configured: true, state: await service.link(body.productId, keys, user.uid, rejected) });
     }
     return jsonError(400, "Geçersiz işlem");
   } catch (error) {

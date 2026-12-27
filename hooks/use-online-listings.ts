@@ -27,6 +27,23 @@ export async function fetchListingStates(platform: OnlinePlatform, productIds: s
   return states
 }
 
+/** Ürünlerin satışını değiştirir; ulaşılamazsa her ürün için hatayı döner. */
+export async function changeListings(platform: OnlinePlatform, ids: string[], onSale: boolean): Promise<Array<Omit<ListingChangeResult, "state"> & { state?: ListingState }>> {
+  const results: ListingChangeResult[] = []
+  for (let start = 0; start < ids.length; start += CHUNK) {
+    try {
+      const response = await onlineListingsRequest<{ results: ListingChangeResult[] }>({
+        action: "change", platform, changes: ids.slice(start, start + CHUNK).map((productId) => ({ productId, onSale })),
+      })
+      results.push(...response.results)
+    } catch (error) {
+      // Önceki parçalar uygulandı; yalnızca kalanlar başarısız sayılır.
+      return [...results, ...ids.slice(start).map((productId) => ({ productId, platform, onSale, error: messageOf(error) }))]
+    }
+  }
+  return results
+}
+
 export function useOnlineListings(productIds: string[]) {
   const [listings, setListings] = useState<Record<string, ProductListings>>({})
   /** Bağlı olmayan platformlar hiç gösterilmez */
@@ -93,34 +110,16 @@ export function useOnlineListings(productIds: string[]) {
     setBusy((current) => new Set([...current, ...keys]))
     setErrors((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !keys.includes(key))))
 
-    let results: ListingChangeResult[]
-    try {
-      results = []
-      for (let start = 0; start < ids.length; start += CHUNK) {
-        const response = await onlineListingsRequest<{ results: ListingChangeResult[] }>({
-          action: "change", platform, changes: ids.slice(start, start + CHUNK).map((productId) => ({ productId, onSale })),
-        })
-        results.push(...response.results)
-      }
-    } catch (error) {
-      results = ids.map((productId) => ({ productId, platform, onSale, pending: false, error: messageOf(error) }))
-    }
+    const results = await changeListings(platform, ids, onSale)
     if (run === runRef.current) {
-      results.forEach((result) => {
-        if (result.error) {
-          setErrors((current) => ({ ...current, [cellKey(result.productId, platform)]: result.error! }))
-          return
-        }
-        setListings((current) => {
-          const state = current[result.productId]?.[platform]
-          if (state?.status !== "matched") return current
-          return { ...current, [result.productId]: { ...current[result.productId], [platform]: { ...state, onSale, pending: result.pending } } }
-        })
+      results.forEach(({ productId, error, state }) => {
+        if (error) setErrors((current) => ({ ...current, [cellKey(productId, platform)]: error }))
+        if (state) setState(platform, productId, state)
       })
     }
     setBusy((current) => new Set([...current].filter((key) => !keys.includes(key))))
     announce(platform, ids)
-  }, [announce])
+  }, [announce, setState])
 
   return {
     listings,

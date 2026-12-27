@@ -19,13 +19,8 @@ import { InternetSaleModal } from "@/components/internet-sale-modal"
 import { BarcodeScannerModal, type BarcodeScanFeedback } from "@/components/barcode-scanner-modal"
 import { PaymentModal } from "@/components/payment-modal"
 import { useOnlineListingsDialog } from "@/contexts/online-listings-context"
+import { ProductPreview } from "@/components/image-preview"
 import { ProductImage } from "@/components/product-image"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
 import { OfflineIndicator } from "@/components/offline-indicator"
 import { useOnlineStatus } from "@/hooks/use-online-status"
 import { findBarcodeMatches, findBestProductMatch, searchProducts } from "@/lib/search"
@@ -718,47 +713,41 @@ export default function POSScreen({ }: POSScreenProps) {
                   </p>
                 </Card>
               ) : (
-                <TooltipProvider>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-4 gap-2 sm:gap-3 md:gap-4">
-                    {sortedProducts.slice(0, 24).map((product) => (
-                      <Tooltip key={product.id} delayDuration={300}>
-                        <TooltipTrigger asChild>
-                          <button
-                            onClick={() => addToCart(product)}
-                            disabled={product.stock === 0}
-                            className="group p-2 sm:p-3 md:p-4 bg-card border border-border rounded-lg sm:rounded-xl hover:border-primary hover:shadow-md transition-all text-left disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 flex flex-col touch-manipulation"
-                          >
-                            {product.imageUrl ? (
-                              <ProductImage
-                                product={product}
-                                className="mb-2 aspect-square w-full rounded-md bg-muted sm:mb-3 sm:rounded-lg"
-                                imgClassName="group-hover:scale-105 transition-transform duration-200"
-                                overlaySize="md"
-                              />
-                            ) : (
-                              <div className="w-full aspect-square bg-muted rounded-md sm:rounded-lg mb-2 sm:mb-3 flex items-center justify-center">
-                                <span className="text-muted-foreground text-[10px] sm:text-xs">Resim Yok</span>
-                              </div>
-                            )}
-                            <div className="flex-1 flex flex-col">
-                              <p className="font-medium text-foreground text-xs sm:text-sm line-clamp-2 mb-1 sm:mb-2">{product.name}</p>
-                              <div className="mt-auto">
-                                <p className="text-primary font-bold text-sm sm:text-base mb-0.5 sm:mb-1">₺{product.salePrice.toFixed(2)}</p>
-                                <p className="text-[10px] sm:text-xs text-muted-foreground">Stok: {product.stock}</p>
-                              </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-4 gap-2 sm:gap-3 md:gap-4">
+                  {sortedProducts.slice(0, 24).map((product) => (
+                    <ProductPreview key={product.id} product={product}>
+                      {/* Stoğu biten ürünün düğmesi kapalıyken de önizleme açılsın */}
+                      <div className="flex">
+                        <button
+                          onClick={() => addToCart(product)}
+                          disabled={product.stock === 0}
+                          title={product.imageUrl ? undefined : product.name}
+                          className="group w-full p-2 sm:p-3 md:p-4 bg-card border border-border rounded-lg sm:rounded-xl hover:border-primary hover:shadow-md transition-all text-left disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 flex flex-col touch-manipulation"
+                        >
+                          {product.imageUrl ? (
+                            <ProductImage
+                              product={product}
+                              className="mb-2 aspect-square w-full rounded-md bg-muted sm:mb-3 sm:rounded-lg"
+                              imgClassName="group-hover:scale-105 transition-transform duration-200"
+                              overlaySize="md"
+                            />
+                          ) : (
+                            <div className="w-full aspect-square bg-muted rounded-md sm:rounded-lg mb-2 sm:mb-3 flex items-center justify-center">
+                              <span className="text-muted-foreground text-[10px] sm:text-xs">Resim Yok</span>
                             </div>
-                          </button>
-                        </TooltipTrigger>
-                        <TooltipContent side="top" className="max-w-xs">
-                          <p className="font-semibold">{product.name}</p>
-                          <p className="text-xs text-muted-foreground mt-1">
-                            Fiyat: ₺{product.salePrice.toFixed(2)} • Stok: {product.stock}
-                          </p>
-                        </TooltipContent>
-                      </Tooltip>
-                    ))}
-                  </div>
-                </TooltipProvider>
+                          )}
+                          <div className="flex-1 flex flex-col">
+                            <p className="font-medium text-foreground text-xs sm:text-sm line-clamp-2 mb-1 sm:mb-2">{product.name}</p>
+                            <div className="mt-auto">
+                              <p className="text-primary font-bold text-sm sm:text-base mb-0.5 sm:mb-1">₺{product.salePrice.toFixed(2)}</p>
+                              <p className="text-[10px] sm:text-xs text-muted-foreground">Stok: {product.stock}</p>
+                            </div>
+                          </div>
+                        </button>
+                      </div>
+                    </ProductPreview>
+                  ))}
+                </div>
               )}
             </div>
           </div>
@@ -825,29 +814,33 @@ export default function POSScreen({ }: POSScreenProps) {
                       key={item.productId}
                       className="flex items-center gap-3 p-3 bg-muted rounded-lg border border-border"
                     >
-                      {/* Product Image */}
-                      {item.imageUrl ? (
-                        <div className="w-12 h-12 flex-shrink-0 overflow-hidden rounded-md bg-background">
-                          <img
-                            src={item.imageUrl}
-                            alt={item.productName}
-                            className="w-full h-full object-cover"
-                            referrerPolicy="no-referrer"
-                          />
-                        </div>
-                      ) : (
-                        <div className="w-12 h-12 flex-shrink-0 bg-background rounded-md flex items-center justify-center border border-border">
-                          <span className="text-muted-foreground text-xs"></span>
-                        </div>
-                      )}
+                      <ProductPreview product={products.find((product) => product.id === item.productId)}>
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
+                          {/* Product Image */}
+                          {item.imageUrl ? (
+                            <div className="w-12 h-12 flex-shrink-0 overflow-hidden rounded-md bg-background">
+                              <img
+                                src={item.imageUrl}
+                                alt={item.productName}
+                                className="w-full h-full object-cover"
+                                referrerPolicy="no-referrer"
+                              />
+                            </div>
+                          ) : (
+                            <div className="w-12 h-12 flex-shrink-0 bg-background rounded-md flex items-center justify-center border border-border">
+                              <span className="text-muted-foreground text-xs"></span>
+                            </div>
+                          )}
 
-                      {/* Product Info */}
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium text-foreground text-sm truncate">{item.productName}</p>
-                        <p className="text-primary font-semibold text-sm">
-                          ₺{item.unitPrice.toFixed(2)} × {item.quantity} = ₺{(item.unitPrice * item.quantity).toFixed(2)}
-                        </p>
-                      </div>
+                          {/* Product Info */}
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium text-foreground text-sm truncate">{item.productName}</p>
+                            <p className="text-primary font-semibold text-sm">
+                              ₺{item.unitPrice.toFixed(2)} × {item.quantity} = ₺{(item.unitPrice * item.quantity).toFixed(2)}
+                            </p>
+                          </div>
+                        </div>
+                      </ProductPreview>
 
                       {/* Quantity Controls */}
                       <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
@@ -900,33 +893,34 @@ export default function POSScreen({ }: POSScreenProps) {
               <h2 className="text-xl font-bold text-foreground mb-4">Hangi ürünü satıyorsunuz?</h2>
               <div className="space-y-3 max-h-[60vh] overflow-y-auto">
                 {matchingProducts.map((product) => (
-                  <Card
-                    key={product.id}
-                    className="p-4 hover:bg-muted cursor-pointer border hover:border-primary/30 transition-all"
-                    onClick={() => handleProductSelection(product)}
-                  >
-                    <div className="space-y-2">
-                      {product.parentProductId ? (
-                        <span className="text-xs bg-muted text-muted-foreground px-2 py-1 rounded inline-block border border-border">
-                          BÖLÜNMÜŞ ÜRÜN
-                        </span>
-                      ) : (
-                        <span className="text-xs bg-muted text-muted-foreground px-2 py-1 rounded inline-block border border-border">
-                          TOPTAN ÜRÜN
-                        </span>
-                      )}
-                      <p className="font-semibold text-foreground">{product.name}</p>
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">
-                          Stok: {product.stock} {product.unit}
-                        </span>
-                        <span className="font-bold text-primary">₺{product.salePrice.toFixed(2)}</span>
+                  <ProductPreview key={product.id} product={product}>
+                    <Card
+                      className="p-4 hover:bg-muted cursor-pointer border hover:border-primary/30 transition-all"
+                      onClick={() => handleProductSelection(product)}
+                    >
+                      <div className="space-y-2">
+                        {product.parentProductId ? (
+                          <span className="text-xs bg-muted text-muted-foreground px-2 py-1 rounded inline-block border border-border">
+                            BÖLÜNMÜŞ ÜRÜN
+                          </span>
+                        ) : (
+                          <span className="text-xs bg-muted text-muted-foreground px-2 py-1 rounded inline-block border border-border">
+                            TOPTAN ÜRÜN
+                          </span>
+                        )}
+                        <p className="font-semibold text-foreground">{product.name}</p>
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-muted-foreground">
+                            Stok: {product.stock} {product.unit}
+                          </span>
+                          <span className="font-bold text-primary">₺{product.salePrice.toFixed(2)}</span>
+                        </div>
+                        {product.weight && (
+                          <span className="text-xs text-muted-foreground">Ağırlık: {product.weight}kg</span>
+                        )}
                       </div>
-                      {product.weight && (
-                        <span className="text-xs text-muted-foreground">Ağırlık: {product.weight}kg</span>
-                      )}
-                    </div>
-                  </Card>
+                    </Card>
+                  </ProductPreview>
                 ))}
               </div>
               <Button

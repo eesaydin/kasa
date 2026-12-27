@@ -19,6 +19,7 @@ import { SplitProductModal } from "@/components/split-product-modal"
 import { BarcodeScannerModal } from "@/components/barcode-scanner-modal"
 import { DashboardPriceToolDialog } from "@/components/dashboard-tools"
 import { ProductEditDialog } from "@/components/product-edit-dialog"
+import { ProductPreview } from "@/components/image-preview"
 import { ProductImage } from "@/components/product-image"
 import { AddPurchaseModal } from "@/components/add-purchase-modal"
 import { groupProductsByParent } from "@/lib/utils/product-grouping"
@@ -995,33 +996,34 @@ export default function ProductsPage() {
             </DialogHeader>
             <div className="space-y-2 max-h-[60vh] overflow-y-auto">
               {matchingProducts.map((product) => (
-                <button
-                  key={product.id}
-                  onClick={() => handleProductSelection(product)}
-                  className="w-full p-4 text-left border border-border rounded-lg hover:bg-muted/50 transition-colors"
-                >
-                  <div className="flex items-center gap-4">
-                    {product.imageUrl ? (
-                      <img
-                        src={product.imageUrl}
-                        alt={product.name}
-                        className="w-16 h-16 object-cover rounded border border-border"
-                        referrerPolicy="no-referrer"
-                      />
-                    ) : (
-                      <div className="w-16 h-16 bg-muted rounded border border-border flex items-center justify-center">
-                        <Package className="w-8 h-8 text-muted-foreground" />
+                <ProductPreview key={product.id} product={product}>
+                  <button
+                    onClick={() => handleProductSelection(product)}
+                    className="w-full p-4 text-left border border-border rounded-lg hover:bg-muted/50 transition-colors"
+                  >
+                    <div className="flex items-center gap-4">
+                      {product.imageUrl ? (
+                        <img
+                          src={product.imageUrl}
+                          alt={product.name}
+                          className="w-16 h-16 object-cover rounded border border-border"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        <div className="w-16 h-16 bg-muted rounded border border-border flex items-center justify-center">
+                          <Package className="w-8 h-8 text-muted-foreground" />
+                        </div>
+                      )}
+                      <div className="flex-1">
+                        <h3 className="font-semibold text-foreground">{product.name}</h3>
+                        <p className="text-sm text-muted-foreground">Kategori: {product.category}</p>
+                        <p className="text-sm text-muted-foreground">
+                          Stok: {product.stock} {product.unit} • Fiyat: ₺{product.salePrice.toFixed(2)}
+                        </p>
                       </div>
-                    )}
-                    <div className="flex-1">
-                      <h3 className="font-semibold text-foreground">{product.name}</h3>
-                      <p className="text-sm text-muted-foreground">Kategori: {product.category}</p>
-                      <p className="text-sm text-muted-foreground">
-                        Stok: {product.stock} {product.unit} • Fiyat: ₺{product.salePrice.toFixed(2)}
-                      </p>
                     </div>
-                  </div>
-                </button>
+                  </button>
+                </ProductPreview>
               ))}
             </div>
           </DialogContent>

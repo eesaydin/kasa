@@ -19,6 +19,7 @@ import { useProductsContext } from "@/contexts/products-context"
 import { useProductSearchRanking } from "@/contexts/product-search-ranking-context"
 import { useAuth } from "@/contexts/auth-context"
 import { searchProducts } from "@/lib/search"
+import { ProductPreview } from "@/components/image-preview"
 import { ProductImage } from "@/components/product-image"
 import { formatCurrency } from "@/lib/utils/number-format"
 import Barcode from "react-barcode"
@@ -373,28 +374,30 @@ function BarcodePrintContent() {
                         <TableRow key={product.id} className="border-b border-zinc-100 hover:bg-zinc-50/50 transition-colors text-[13px]">
                           {/* Ürün */}
                           <TableCell>
-                            <div className="flex items-center gap-2.5">
-                              <div className="w-8 h-8 flex-shrink-0">
-                                <ProductImage
-                                  product={{
-                                    imageUrl: product.imageUrl || null,
-                                    name: product.name,
-                                    imageOverlayEnabled: product.imageOverlayEnabled,
-                                    imageOverlayText: product.imageOverlayText,
-                                  }}
-                                  className="h-8 w-8 rounded-lg border border-zinc-200 bg-white object-cover"
-                                  overlaySize="sm"
-                                  fallback={
-                                    <div className="flex h-full w-full items-center justify-center bg-zinc-50 text-zinc-300">
-                                      <Package className="w-3.5 h-3.5" />
-                                    </div>
-                                  }
-                                />
+                            <ProductPreview product={products.find((item) => item.id === product.id)}>
+                              <div className="flex items-center gap-2.5">
+                                <div className="w-8 h-8 flex-shrink-0">
+                                  <ProductImage
+                                    product={{
+                                      imageUrl: product.imageUrl || null,
+                                      name: product.name,
+                                      imageOverlayEnabled: product.imageOverlayEnabled,
+                                      imageOverlayText: product.imageOverlayText,
+                                    }}
+                                    className="h-8 w-8 rounded-lg border border-zinc-200 bg-white object-cover"
+                                    overlaySize="sm"
+                                    fallback={
+                                      <div className="flex h-full w-full items-center justify-center bg-zinc-50 text-zinc-300">
+                                        <Package className="w-3.5 h-3.5" />
+                                      </div>
+                                    }
+                                  />
+                                </div>
+                                <span className="font-medium text-zinc-900 truncate" title={product.name}>
+                                  {product.name}
+                                </span>
                               </div>
-                              <span className="font-medium text-zinc-900 truncate" title={product.name}>
-                                {product.name}
-                              </span>
-                            </div>
+                            </ProductPreview>
                           </TableCell>
 
                           {/* Etiket İsmi */}
@@ -575,23 +578,25 @@ function BarcodePrintContent() {
 
                           {/* Ürün */}
                           <TableCell>
-                            <div className="flex items-center gap-2.5">
-                              <div className="w-8 h-8 flex-shrink-0">
-                                <ProductImage
-                                  product={product}
-                                  className="h-8 w-8 rounded-lg border border-zinc-200 bg-white object-cover"
-                                  overlaySize="sm"
-                                  fallback={
-                                    <div className="flex h-full w-full items-center justify-center bg-zinc-50 text-zinc-300">
-                                      <Package className="w-3.5 h-3.5" />
-                                    </div>
-                                  }
-                                />
+                            <ProductPreview product={product}>
+                              <div className="flex items-center gap-2.5">
+                                <div className="w-8 h-8 flex-shrink-0">
+                                  <ProductImage
+                                    product={product}
+                                    className="h-8 w-8 rounded-lg border border-zinc-200 bg-white object-cover"
+                                    overlaySize="sm"
+                                    fallback={
+                                      <div className="flex h-full w-full items-center justify-center bg-zinc-50 text-zinc-300">
+                                        <Package className="w-3.5 h-3.5" />
+                                      </div>
+                                    }
+                                  />
+                                </div>
+                                <span className="font-medium text-zinc-900 truncate" title={product.name}>
+                                  {product.name}
+                                </span>
                               </div>
-                              <span className="font-medium text-zinc-900 truncate" title={product.name}>
-                                {product.name}
-                              </span>
-                            </div>
+                            </ProductPreview>
                           </TableCell>
 
                           {/* Barkod */}
