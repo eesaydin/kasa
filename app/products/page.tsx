@@ -5,8 +5,9 @@ import { createPortal } from "react-dom"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { useAppHeader } from "@/contexts/app-header-context"
-import { Plus, Pencil, Trash2, Loader2, Package, Scissors, Printer, ArrowUpDown, ArrowUp, ArrowDown, Camera, Search, Settings, X, PackagePlus, Percent, Copy, Check, Tag } from "lucide-react"
+import { Plus, Pencil, Trash2, Loader2, Package, Scissors, Printer, ArrowUpDown, ArrowUp, ArrowDown, Camera, Search, Settings, X, PackagePlus, Percent, Copy, Check, Tag, Globe } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { useOnlineListingsDialog } from "@/contexts/online-listings-context"
 import { useProductsContext } from "@/contexts/products-context"
 import { useProductSearchRanking } from "@/contexts/product-search-ranking-context"
 import { usePaginatedProducts } from "@/hooks/use-paginated-products"
@@ -53,6 +54,7 @@ type StatusTab = "all" | "critical" | "out"
 export default function ProductsPage() {
   const { setHeaderButtons } = useAppHeader()
   const { userProfile } = useAuth()
+  const { manageListings } = useOnlineListingsDialog()
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
   const [showSplitModal, setShowSplitModal] = useState(false)
@@ -780,6 +782,13 @@ export default function ProductsPage() {
                                 <Plus className="w-3.5 h-3.5" />
                               </button>
                               <button
+                                onClick={() => manageListings(product)}
+                                className="h-7 w-7 inline-flex items-center justify-center rounded-md text-zinc-500 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                                title="Online Satış"
+                              >
+                                <Globe className="w-3.5 h-3.5" />
+                              </button>
+                              <button
                                 onClick={() => handleOpenEditDialog(product)}
                                 className="h-7 w-7 inline-flex items-center justify-center rounded-md text-zinc-500 hover:text-zinc-800 hover:bg-zinc-100 transition-colors"
                                 title="Düzenle"
@@ -888,6 +897,13 @@ export default function ProductsPage() {
                                   title="Stok Ekle"
                                 >
                                   <Plus className="w-3 h-3" />
+                                </button>
+                                <button
+                                  onClick={() => manageListings(child)}
+                                  className="h-6 w-6 inline-flex items-center justify-center rounded text-zinc-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                                  title="Online Satış"
+                                >
+                                  <Globe className="w-3 h-3" />
                                 </button>
                                 <button
                                   onClick={() => handleOpenEditDialog(child)}

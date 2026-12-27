@@ -29,7 +29,7 @@ const LEASE_MS = 90_000
 
 export class OrderActionError extends Error {}
 
-const idOf = (platform: OnlinePlatform, key: string) => `${PLATFORMS[platform].idPrefix}_${key}`
+export const idOf = (platform: OnlinePlatform, key: string) => `${PLATFORMS[platform].idPrefix}_${key}`
 const orderRef = (db: Firestore, id: string) => db.collection(ONLINE_ORDERS).doc(id)
 const linkRef = (db: Firestore, platform: OnlinePlatform, barcode: string) =>
   db.collection(PRODUCT_LINKS).doc(idOf(platform, encodeURIComponent(barcode)))
@@ -89,7 +89,7 @@ function stockUpdate(currentStock: number, soldDelta: number, transactions: numb
   return update
 }
 
-const isActive = (data: any) => !!data && data.isDeleted !== true && data.isArchived !== true
+export const isActive = (data: any) => !!data && data.isDeleted !== true && data.isArchived !== true
 
 /** Barkodun panelde yazılmış olabileceği biçimler: platformlar başına sıfır ekleyebiliyor. */
 function barcodeForms(line: OnlineOrderLine): string[] {

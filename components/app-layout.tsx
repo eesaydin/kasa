@@ -6,6 +6,7 @@ import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/s
 import { AppSidebar } from "@/components/app-sidebar";
 import { Separator } from "@/components/ui/separator";
 import { MinimizedOrdersButton } from "@/components/online-orders/order-notifications";
+import { OnlineListingsProvider } from "@/contexts/online-listings-context";
 import { OnlineOrdersProvider } from "@/contexts/online-orders-context";
 import { AppHeaderProvider, useAppHeader } from "@/contexts/app-header-context";
 
@@ -66,9 +67,11 @@ export function AppLayout({ children }: AppLayoutProps) {
 
   return (
     <AppHeaderProvider>
-      <OnlineOrdersProvider>
-        <AppLayoutContent>{children}</AppLayoutContent>
-      </OnlineOrdersProvider>
+      <OnlineListingsProvider>
+        <OnlineOrdersProvider>
+          <AppLayoutContent>{children}</AppLayoutContent>
+        </OnlineOrdersProvider>
+      </OnlineListingsProvider>
     </AppHeaderProvider>
   );
 }

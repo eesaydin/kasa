@@ -74,6 +74,10 @@ export interface OnlineOrder {
   saleId: string | null
 }
 
+/** Sesle duyurulacak yeni sipariş var mı? known, ekranda daha önce görülenler; ilk yüklemede null. */
+export const hasNewPendingOrder = (known: ReadonlySet<string> | null, orders: Array<Pick<OnlineOrder, "id" | "state">>) =>
+  known !== null && orders.some((order) => order.state === "pending" && !known.has(order.id))
+
 export const round = (value: number, digits = 2) => Number(value.toFixed(digits))
 export const num = (value: unknown) => {
   const parsed = Number(value ?? 0)

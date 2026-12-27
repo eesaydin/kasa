@@ -68,7 +68,7 @@ const apiError = (status: number) =>
 
 let cachedToken: { key: string; value: string; expiresAt: number } | null = null
 
-async function getToken(config: YemeksepetiApiConfig, fetchFn: typeof fetch): Promise<string> {
+export async function getYemeksepetiToken(config: YemeksepetiApiConfig, fetchFn: typeof fetch): Promise<string> {
   const key = `${config.baseUrl}#${config.clientId}#${config.clientSecret}`
   if (cachedToken?.key === key && cachedToken.expiresAt > Date.now()) return cachedToken.value
 
@@ -93,7 +93,7 @@ export async function fetchYemeksepetiOrders(config: YemeksepetiApiConfig, since
   const utc = (time: number) => new Date(time).toISOString().slice(0, 19)
 
   for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const token = await getToken(config, fetchFn)
+    const token = await getYemeksepetiToken(config, fetchFn)
     const params = new URLSearchParams({
       start_time: utc(Math.max(since.getTime(), now.getTime() - MAX_LOOKBACK_MS)),
       end_time: utc(now.getTime()),

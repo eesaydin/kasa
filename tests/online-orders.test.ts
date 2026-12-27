@@ -2,6 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { FieldValue, Timestamp } from "firebase-admin/firestore"
 import { initialAmounts, parseDecimal, updateAmounts } from "../lib/online-orders/amounts.ts"
+import { hasNewPendingOrder } from "../lib/online-orders/core.ts"
 import { normalizeTgoPackage } from "../lib/online-orders/trendyol.ts"
 import { normalizeYemeksepetiOrder } from "../lib/online-orders/yemeksepeti.ts"
 import { fetchTgoPackages, getTgoConfig } from "../lib/server/tgo-client.ts"
@@ -548,4 +549,12 @@ test("Yemeksepeti: anahtar bir kez alınır, tüm sayfalar belgelenen adresten �
   const refuse = (async () => new Response("", { status: 401 })) as any
   await assert.rejects(fetchYemeksepetiOrders(config.api!, T0, T0, refuse), /kabul edilmedi/)
   await assert.rejects(fetchYemeksepetiOrders(config.api!, T0, T0, (async () => Response.json({ access_token: "j", expires_in: 7200 })) as any), /alınamadı/)
+})
+
+test("ses yalnızca yeni gelen, onay bekleyen siparişte çalar", () => {
+  const order = { id: "tgo_1", state: "pending" as const }
+  assert.equal(hasNewPendingOrder(null, [order]), false)
+  assert.equal(hasNewPendingOrder(new Set(), [order]), true)
+  assert.equal(hasNewPendingOrder(new Set(["tgo_1"]), [order]), false)
+  assert.equal(hasNewPendingOrder(new Set(), [{ id: "tgo_1", state: "recorded" }]), false)
 })

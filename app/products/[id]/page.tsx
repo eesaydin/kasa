@@ -25,6 +25,8 @@ import {
   TrendingUp,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { ListingSwitches } from "@/components/online-listings/listing-switches"
+import { useOnlineListingsDialog } from "@/contexts/online-listings-context"
 import { useProductsContext } from "@/contexts/products-context"
 import { useSuppliersContext } from "@/contexts/suppliers-context"
 import { useAuth } from "@/contexts/auth-context"
@@ -114,6 +116,7 @@ export default function ProductDetailPage() {
   const [showPurchaseModal, setShowPurchaseModal] = useState(false)
   const [printQuantity, setPrintQuantity] = useState(1)
   const [printFrameSrc, setPrintFrameSrc] = useState<string | null>(null)
+  const { notifyDepleted, notifyRestocked } = useOnlineListingsDialog()
   const [showStockAdjustmentModal, setShowStockAdjustmentModal] = useState(false)
   const [showEditCostModal, setShowEditCostModal] = useState(false)
   const [showEditPriceModal, setShowEditPriceModal] = useState(false)
@@ -326,6 +329,10 @@ export default function ProductDetailPage() {
         title: "Başarılı",
         description: "Stok başarıyla güncellendi.",
       })
+
+      const newStock = product.stock + quantity
+      if (quantity > 0 && newStock > 0) notifyRestocked([product])
+      if (product.stock > 0 && newStock <= 0) notifyDepleted([product])
     } catch (error) {
       console.error("Error adjusting stock:", error)
       toast({
@@ -772,6 +779,13 @@ export default function ProductDetailPage() {
 
           <aside className="lg:col-span-1">
             <div className="lg:sticky lg:top-8 space-y-7 lg:border-l lg:border-zinc-200 lg:pl-10 border-t border-zinc-200 pt-8 lg:border-t-0 lg:pt-0">
+              <section>
+                <h3 className="text-[15px] font-semibold text-zinc-900 mb-4">Online Satış</h3>
+                <ListingSwitches products={[product]} showNames={false} />
+              </section>
+
+              <hr className="border-zinc-200" />
+
               <section>
                 <h3 className="text-[15px] font-semibold text-zinc-900 mb-4">Stok Durumu</h3>
                 <div className="space-y-3">

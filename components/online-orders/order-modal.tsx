@@ -5,6 +5,7 @@ import Link from "next/link"
 import { format } from "date-fns"
 import { tr } from "date-fns/locale"
 import { AlertTriangle, Globe, Loader2, X } from "lucide-react"
+import type { ListedProduct } from "@/components/online-listings/listing-switches"
 import { OrderLine, type LineChoice } from "@/components/online-orders/order-line"
 import { PLATFORM_STYLES } from "@/components/online-orders/platform-style"
 import { Button } from "@/components/ui/button"
@@ -26,7 +27,8 @@ const NOTICE_BOX = "rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 tex
 interface OrderModalProps {
   order: OnlineOrder
   onClose: () => void
-  onAction: (body: Record<string, unknown>) => Promise<void>
+  /** depleted: onayla birlikte stoğu biten ürünler */
+  onAction: (body: Record<string, unknown>, depleted?: ListedProduct[]) => Promise<void>
 }
 
 function choiceFor(line: OnlineOrderLine, product: Product, quantity = resolveQuantity(line, product)): LineChoice {
@@ -60,12 +62,12 @@ function AmountInput({ label, suffix, value, disabled, onChange }: {
 function useOrderAction(onAction: OrderModalProps["onAction"]) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const run = async (body: Record<string, unknown>) => {
+  const run: OrderModalProps["onAction"] = async (body, depleted) => {
     setBusy(true)
     setError(null)
     try {
       // Başarılı olunca modal kapanır.
-      await onAction(body)
+      await onAction(body, depleted)
     } catch (actionError) {
       setError(actionError instanceof Error ? actionError.message : "İşlem yapılamadı")
       setBusy(false)
@@ -159,12 +161,18 @@ function ApprovalContent({ order, onAction }: Omit<OrderModalProps, "onClose">) 
     setAmounts((current) => updateAmounts(current, order.gross, field, value))
 
   const approve = () =>
-    run({
-      action: "approve",
-      contentKey: order.contentKey,
-      net,
-      lines: lines.map(({ product, quantity }) => ({ productId: product!.id, quantity })),
-    })
+    run(
+      {
+        action: "approve",
+        contentKey: order.contentKey,
+        net,
+        lines: lines.map(({ product, quantity }) => ({ productId: product!.id, quantity })),
+      },
+      Array.from(usage).flatMap(([id, quantity]) => {
+        const product = productById.get(id)!
+        return product.stock > 0 && product.stock - quantity <= 0.0001 ? [{ id, name: product.name }] : []
+      })
+    )
 
   return (
     <>

@@ -18,7 +18,7 @@ import { Product, SaleChannel } from "@/types"
 import { InternetSaleModal } from "@/components/internet-sale-modal"
 import { BarcodeScannerModal, type BarcodeScanFeedback } from "@/components/barcode-scanner-modal"
 import { PaymentModal } from "@/components/payment-modal"
-import { StockDepletionModal } from "@/components/stock-depletion-modal"
+import { useOnlineListingsDialog } from "@/contexts/online-listings-context"
 import { ProductImage } from "@/components/product-image"
 import {
   Tooltip,
@@ -41,13 +41,13 @@ interface CartItem {
   stock: number // Mevcut stok
 }
 
-function getNewlyDepletedProductNames(cart: CartItem[], products: Product[]) {
+function getNewlyDepletedProducts(cart: CartItem[], products: Product[]) {
   return cart.flatMap((item) => {
     const currentProduct = products.find((product) => product.id === item.productId)
     const stockBeforeSale = currentProduct?.stock ?? item.stock
 
     return stockBeforeSale > 0 && stockBeforeSale - item.quantity <= 0
-      ? [currentProduct?.name ?? item.productName]
+      ? [{ id: item.productId, name: currentProduct?.name ?? item.productName }]
       : []
   })
 }
@@ -66,8 +66,7 @@ export default function POSScreen({ }: POSScreenProps) {
   const [internetSaleModalKey, setInternetSaleModalKey] = useState(0)
   const [showBarcodeScanner, setShowBarcodeScanner] = useState(false)
   const [showPaymentModal, setShowPaymentModal] = useState(false)
-  const [showDepletionModal, setShowDepletionModal] = useState(false)
-  const [depletedProducts, setDepletedProducts] = useState<string[]>([])
+  const { notifyDepleted } = useOnlineListingsDialog()
   const [pendingSelectionQuantity, setPendingSelectionQuantity] = useState(1)
 
   const searchInputRef = useRef<HTMLInputElement>(null)
@@ -497,7 +496,7 @@ export default function POSScreen({ }: POSScreenProps) {
     try {
       // Take the stock snapshot before the async sale write. The products listener can
       // update while the write is awaited, which would otherwise make us subtract twice.
-      const newlyDepleted = getNewlyDepletedProductNames(cart, products)
+      const newlyDepleted = getNewlyDepletedProducts(cart, products)
       const saleItems = cart.map((item) => ({
         productId: item.productId,
         productName: item.productName,
@@ -549,10 +548,7 @@ export default function POSScreen({ }: POSScreenProps) {
 
         clearCart()
         setShowPaymentModal(false)
-        if (newlyDepleted.length > 0) {
-          setDepletedProducts(newlyDepleted)
-          setShowDepletionModal(true)
-        }
+        notifyDepleted(newlyDepleted)
         setIsProcessing(false)
         return
       }
@@ -583,10 +579,7 @@ export default function POSScreen({ }: POSScreenProps) {
         })
       }
 
-      if (newlyDepleted.length > 0) {
-        setDepletedProducts(newlyDepleted)
-        setShowDepletionModal(true)
-      }
+      notifyDepleted(newlyDepleted)
 
       clearCart()
       setShowPaymentModal(false)
@@ -610,7 +603,7 @@ export default function POSScreen({ }: POSScreenProps) {
     setIsProcessing(true)
 
     try {
-      const newlyDepleted = getNewlyDepletedProductNames(cart, products)
+      const newlyDepleted = getNewlyDepletedProducts(cart, products)
       const saleItems = cart.map((item) => ({
         productId: item.productId,
         productName: item.productName,
@@ -637,10 +630,7 @@ export default function POSScreen({ }: POSScreenProps) {
 
         clearCart()
         setShowInternetSaleModal(false)
-        if (newlyDepleted.length > 0) {
-          setDepletedProducts(newlyDepleted)
-          setShowDepletionModal(true)
-        }
+        notifyDepleted(newlyDepleted)
         setIsProcessing(false)
         return
       }
@@ -655,10 +645,7 @@ export default function POSScreen({ }: POSScreenProps) {
 
       clearCart()
       setShowInternetSaleModal(false)
-      if (newlyDepleted.length > 0) {
-        setDepletedProducts(newlyDepleted)
-        setShowDepletionModal(true)
-      }
+      notifyDepleted(newlyDepleted)
     } catch (error: any) {
       console.error("İnternet satış hatası:", error)
       toast({
@@ -988,12 +975,6 @@ export default function POSScreen({ }: POSScreenProps) {
         autoTorchOnStart
         scanCooldownMs={1200}
         title="Satış İçin Okut"
-      />
-
-      <StockDepletionModal
-        open={showDepletionModal}
-        onOpenChange={setShowDepletionModal}
-        depletedProducts={depletedProducts}
       />
     </div>
   )

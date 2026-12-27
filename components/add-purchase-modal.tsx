@@ -22,6 +22,7 @@ import { useProductsContext } from "@/contexts/products-context"
 import { useProductSearchRanking } from "@/contexts/product-search-ranking-context"
 import { usePurchaseActions } from "@/hooks/use-purchases"
 import { useToast } from "@/hooks/use-toast"
+import { useOnlineListingsDialog } from "@/contexts/online-listings-context"
 import { formatCurrency } from "@/lib/utils/number-format"
 interface PurchaseItem {
   productId: string
@@ -51,6 +52,7 @@ export function AddPurchaseModal({ open, onOpenChange, preSelectedSupplierId, pr
   const { salesRankByProductId } = useProductSearchRanking()
   const { createPurchase, isProcessing } = usePurchaseActions()
   const { toast } = useToast()
+  const { notifyRestocked } = useOnlineListingsDialog()
 
   // Modal açıldığında veya props değiştiğinde state'i güncelle
   useEffect(() => {
@@ -135,6 +137,8 @@ export function AddPurchaseModal({ open, onOpenChange, preSelectedSupplierId, pr
       onOpenChange(false)
       resetForm()
       onSuccess?.()
+      const restocked = new Set(purchaseItems.filter((item) => item.quantity > 0).map((item) => item.productId))
+      notifyRestocked(products.filter((product) => restocked.has(product.id)))
     } catch (error: any) {
       toast({
         title: "Hata",

@@ -4,10 +4,13 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { usePathname } from "next/navigation";
 import { OrderModal } from "@/components/online-orders/order-modal";
 import { OrderNotifications } from "@/components/online-orders/order-notifications";
+import type { ListedProduct } from "@/components/online-listings/listing-switches";
 import { useAuth } from "@/contexts/auth-context";
+import { useOnlineListingsDialog } from "@/contexts/online-listings-context";
 import { useToast } from "@/hooks/use-toast";
 import { onlineOrdersRequest } from "@/lib/online-orders/api";
-import type { OnlineOrder } from "@/lib/online-orders/core";
+import { playOrderChime, unlockOrderChime } from "@/lib/online-orders/chime";
+import { hasNewPendingOrder, type OnlineOrder } from "@/lib/online-orders/core";
 import { PLATFORMS } from "@/lib/online-orders/platforms";
 
 const POLL_INTERVAL_MS = 60_000;
@@ -40,6 +43,7 @@ const OnlineOrdersContext = createContext<OnlineOrdersContextValue | undefined>(
 export function OnlineOrdersProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const { toast } = useToast();
+  const { notifyDepleted } = useOnlineListingsDialog();
   const [orders, setOrders] = useState<OnlineOrder[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [minimized, setMinimized] = useState(false);
@@ -50,7 +54,8 @@ export function OnlineOrdersProvider({ children }: { children: React.ReactNode }
   const onPos = usePathname() === "/pos";
   const onPosRef = useRef(onPos);
   const failuresRef = useRef(0);
-  const knownIdsRef = useRef(new Set<string>());
+  /** İlk liste gelene kadar null: sayfa yenilenince bekleyen siparişler yeniden çalmasın */
+  const knownIdsRef = useRef<Set<string> | null>(null);
   // Bir işlemden önce başlamış eşitlemenin eski listesi, işlenmiş siparişi geri getirmesin.
   const versionRef = useRef(0);
 
@@ -68,7 +73,8 @@ export function OnlineOrdersProvider({ children }: { children: React.ReactNode }
       }
       if (version === versionRef.current) {
         const next = result.orders ?? [];
-        if (next.some((order) => !knownIdsRef.current.has(order.id))) setMinimized(onPosRef.current);
+        if (next.some((order) => !knownIdsRef.current?.has(order.id))) setMinimized(onPosRef.current);
+        if (hasNewPendingOrder(knownIdsRef.current, next)) playOrderChime();
         knownIdsRef.current = new Set(next.map((order) => order.id));
         setOrders(next);
       }
@@ -99,6 +105,12 @@ export function OnlineOrdersProvider({ children }: { children: React.ReactNode }
     return () => window.clearInterval(timer);
   }, [user, sync]);
 
+  useEffect(() => {
+    const events = ["click", "keydown"] as const;
+    events.forEach((event) => window.addEventListener(event, unlockOrderChime));
+    return () => events.forEach((event) => window.removeEventListener(event, unlockOrderChime));
+  }, []);
+
   const openedOrder = orders.find((order) => order.id === openId) ?? null;
 
   useEffect(() => {
@@ -109,7 +121,7 @@ export function OnlineOrdersProvider({ children }: { children: React.ReactNode }
   }, [openId, openedOrder, toast]);
 
   const act = useCallback(
-    async (order: OnlineOrder, body: Record<string, unknown>) => {
+    async (order: OnlineOrder, body: Record<string, unknown>, depleted: ListedProduct[] = []) => {
       try {
         await onlineOrdersRequest(`/${order.id}`, body);
       } catch (error) {
@@ -122,9 +134,10 @@ export function OnlineOrdersProvider({ children }: { children: React.ReactNode }
       if (body.action === "approve") {
         setSalesRevision((current) => current + 1);
         toast({ title: "Satışa eklendi", description: `${PLATFORMS[order.platform].shortLabel} siparişi ${order.orderNumber}` });
+        notifyDepleted(depleted);
       }
     },
-    [sync, toast]
+    [sync, toast, notifyDepleted]
   );
 
   const value = useMemo(
@@ -141,7 +154,7 @@ export function OnlineOrdersProvider({ children }: { children: React.ReactNode }
           key={`${openedOrder.id}#${openedOrder.contentKey}`}
           order={openedOrder}
           onClose={() => setOpenId(null)}
-          onAction={(body) => act(openedOrder, body)}
+          onAction={(body, depleted) => act(openedOrder, body, depleted)}
         />
       )}
     </OnlineOrdersContext.Provider>

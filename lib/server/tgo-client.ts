@@ -33,6 +33,13 @@ export function getTgoConfig(env: Record<string, string | undefined> = process.e
   }
 }
 
+export const tgoHeaders = (config: TgoConfig) => ({
+  Authorization: `Basic ${Buffer.from(`${config.apiKey}:${config.apiSecret}`).toString("base64")}`,
+  "User-Agent": `${config.supplierId} - SelfIntegration`,
+  "x-agentname": "SelfIntegration",
+  "x-executor-user": config.executorEmail,
+})
+
 const apiError = (status: number) =>
   new PlatformApiError(
     status === 401
@@ -56,12 +63,7 @@ async function fetchPages(config: TgoConfig, since: Date, statuses: string[], fe
     const response = await fetchFn(
       `${config.baseUrl}/order/grocery/suppliers/${encodeURIComponent(config.supplierId)}/packages?${params}`,
       {
-        headers: {
-          Authorization: `Basic ${Buffer.from(`${config.apiKey}:${config.apiSecret}`).toString("base64")}`,
-          "User-Agent": `${config.supplierId} - SelfIntegration`,
-          "x-agentname": "SelfIntegration",
-          "x-executor-user": config.executorEmail,
-        },
+        headers: tgoHeaders(config),
         cache: "no-store",
         signal: AbortSignal.timeout(15_000),
       }
