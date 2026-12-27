@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/contexts/auth-context";
+import { AlertTestCard } from "@/components/online-orders/alert-test-card";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -204,6 +205,8 @@ export default function SettingsPage() {
           currentOrder={userProfile?.quickAccessOrder || DEFAULT_QUICK_ACCESS_ORDER}
           onSave={updateQuickAccessOrder}
         />
+
+        <AlertTestCard />
 
         {/* PIN Lock Settings */}
         <Card className="p-6 space-y-6">

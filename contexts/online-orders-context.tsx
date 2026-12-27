@@ -7,7 +7,10 @@ import { OrderNotifications } from "@/components/online-orders/order-notificatio
 import type { ListedProduct } from "@/components/online-listings/listing-switches";
 import { useAuth } from "@/contexts/auth-context";
 import { useOnlineListingsDialog } from "@/contexts/online-listings-context";
+import { useSessionLock } from "@/contexts/session-lock-context";
 import { useToast } from "@/hooks/use-toast";
+import { recordAlertEvent, startAlertLog, watchScreen } from "@/lib/online-orders/alert-log";
+import { takeAlertTest } from "@/lib/online-orders/alert-test";
 import { onlineOrdersRequest } from "@/lib/online-orders/api";
 import { playOrderChime, unlockOrderChime } from "@/lib/online-orders/chime";
 import { hasNewPendingOrder, type OnlineOrder } from "@/lib/online-orders/core";
@@ -59,13 +62,30 @@ export function OnlineOrdersProvider({ children }: { children: React.ReactNode }
   // Bir işlemden önce başlamış eşitlemenin eski listesi, işlenmiş siparişi geri getirmesin.
   const versionRef = useRef(0);
 
+  const { isLocked } = useSessionLock();
+  useEffect(() => {
+    watchScreen();
+  }, []);
+  useEffect(() => {
+    recordAlertEvent(isLocked ? "pin-locked" : "pin-unlocked");
+  }, [isLocked]);
+
   const sync = useCallback(async () => {
     const version = ++versionRef.current;
+    recordAlertEvent("poll-start", { version });
     let error: string | null = null;
     try {
       const result = await onlineOrdersRequest<SyncResponse>("/sync", {});
       configuredRef.current = result.configured;
       error = result.error ?? null;
+      recordAlertEvent("poll-end", { version, orders: result.orders?.length ?? 0, stale: version !== versionRef.current, error });
+
+      const testDue = takeAlertTest();
+      if (testDue) {
+        startAlertLog(`test-${testDue}`);
+        playOrderChime();
+        toast({ title: "Deneme bildirimi", description: `${new Date().toLocaleTimeString("tr-TR")} itibarıyla ses istendi. Ses kaçta çaldı?` });
+      }
 
       if (result.cancelled) {
         toast({ title: "Online sipariş iptal edildi", description: `${result.cancelled} sipariş iptal oldu, varsa satışı ve stoğu geri alındı.` });
@@ -74,12 +94,16 @@ export function OnlineOrdersProvider({ children }: { children: React.ReactNode }
       if (version === versionRef.current) {
         const next = result.orders ?? [];
         if (next.some((order) => !knownIdsRef.current?.has(order.id))) setMinimized(onPosRef.current);
-        if (hasNewPendingOrder(knownIdsRef.current, next)) playOrderChime();
+        if (hasNewPendingOrder(knownIdsRef.current, next)) {
+          startAlertLog(next.find((order) => order.state === "pending" && !knownIdsRef.current?.has(order.id))!.id);
+          playOrderChime();
+        }
         knownIdsRef.current = new Set(next.map((order) => order.id));
         setOrders(next);
       }
     } catch (requestError) {
       error = requestError instanceof Error ? requestError.message : "Online siparişlere ulaşılamadı";
+      recordAlertEvent("poll-failed", { version, error });
     }
     failuresRef.current = error ? failuresRef.current + 1 : 0;
     setConnectionError(failuresRef.current >= FAILURES_BEFORE_WARNING ? error : null);
